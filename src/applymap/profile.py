@@ -14,6 +14,40 @@ import yaml
 
 DEFAULT_PROFILE_PATH = Path(os.environ.get("APPLYMAP_PROFILE", "~/.applymap/profile.yaml")).expanduser()
 
+
+class _StrictLoader(yaml.SafeLoader):
+    """SafeLoader that rejects duplicate mapping keys.
+
+    A hand-edited profile with two `skills:` blocks used to load fine
+    with the second silently winning, so half the skills vanished with
+    no warning. A repeated key is almost always a copy-paste slip:
+    fail loudly instead of dropping data.
+    """
+
+
+def _construct_mapping_no_duplicates(loader, node):
+    mapping = {}
+    for key_node, value_node in node.value:
+        key = loader.construct_object(key_node, deep=True)
+        try:
+            if key in mapping:
+                raise yaml.YAMLError(
+                    f"duplicate key {key!r} in profile — the first value "
+                    "is silently dropped by plain YAML parsers"
+                )
+        except TypeError:
+            raise yaml.YAMLError(
+                f"unsupported mapping key {key!r} in profile"
+            ) from None
+        mapping[key] = loader.construct_object(value_node, deep=True)
+    return mapping
+
+
+_StrictLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,
+    _construct_mapping_no_duplicates,
+)
+
 # Fields normalize() knows. Anything else in the YAML is silently
 # ignored — usually a typo, which check-profile now flags.
 KNOWN_FIELDS = {"name", "headline", "location", "target_roles", "skills", "experience"}
@@ -34,7 +68,7 @@ def _read_profile_yaml(path: str | Path | None = None) -> Dict[str, Any]:
         )
     try:
         with open(resolved, "r", encoding="utf-8") as fh:
-            data = yaml.safe_load(fh) or {}
+            data = yaml.load(fh, Loader=_StrictLoader) or {}
     except yaml.YAMLError as exc:
         raise RuntimeError(
             f"Profile at {resolved} is not valid YAML: {exc}. "

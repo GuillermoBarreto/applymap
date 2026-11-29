@@ -92,3 +92,30 @@ def test_normalize_dedupes_experience_and_target_roles():
                                "target_roles": ["backend", "backend"]})
     assert p["experience"] == ["built x", "led y"]
     assert p["target_roles"] == ["backend"]
+def test_load_profile_rejects_duplicate_keys(tmp_path):
+    # Two `skills:` blocks in hand-edited YAML used to load fine with the
+    # second silently winning, so half the skills vanished with no
+    # warning. A repeated key is almost always a copy-paste slip: fail
+    # loudly instead.
+    path = tmp_path / "profile.yaml"
+    path.write_text("name: Test\nskills: [python]\nskills: [sql]\n",
+                    encoding="utf-8")
+    with pytest.raises(RuntimeError, match="duplicate key 'skills'"):
+        profile_mod.load_profile(path)
+def test_load_profile_rejects_nested_duplicate_keys(tmp_path):
+    # The duplicate check applies at every mapping level, not just the
+    # top one.
+    path = tmp_path / "profile.yaml"
+    path.write_text("name: Test\nskills: [python]\n",
+                    encoding="utf-8")
+    # A duplicate inside a nested mapping is the same silent-drop bug.
+    path.write_text(
+        "name: Test\n"
+        "skills: [python]\n"
+        "extra:\n"
+        "  a: 1\n"
+        "  a: 2\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="duplicate key 'a'"):
+        profile_mod.load_profile(path)
