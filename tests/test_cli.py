@@ -2608,6 +2608,8 @@ def test_check_profile_no_duplicate_warning_without_aliases(tmp_path, capsys):
     assert rc == 0
     out = capsys.readouterr().out
     assert "same skill under different names" not in out
+
+
 def test_track_and_status_commands_tolerate_non_string_log_fields(tmp_path, monkeypatch, capsys):
     # A hand-edited log with a non-string posting (a bare number) used to
     # crash track in Path() and update-status/untrack --posting in the
@@ -2645,6 +2647,8 @@ def test_track_and_status_commands_tolerate_non_string_log_fields(tmp_path, monk
     # application, not a duplicate of the hand-edited record.
     entries = json.loads(log.read_text(encoding="utf-8"))
     assert len(entries) == 3
+
+
 def test_stats_tolerates_non_string_status(tmp_path, monkeypatch, capsys):
     # A hand-edited status that isn't text (a list, a mapping) used to
     # crash stats: the status is a dict key and lists/dicts are
@@ -2672,3 +2676,22 @@ def test_stats_tolerates_non_string_status(tmp_path, monkeypatch, capsys):
     data = json.loads(capsys.readouterr().out)
     assert data["by_status"] == {"(unknown)": 2}
     assert data["average_score"] == 74
+
+
+def test_check_profile_reports_non_string_field_name(tmp_path, capsys):
+    # A bare `123:` line in hand-edited YAML parses as an int key, which
+    # used to crash check-profile inside difflib's get_close_matches.
+    # It is now reported as an unrecognized field like any other typo.
+    profile_path = tmp_path / "profile.yaml"
+    profile_path.write_text(
+        "name: Test Dev\n"
+        "headline: Software engineering student\n"
+        "123: oops\n"
+        "skills: [python]\n"
+        "experience: [automated deployments]\n"
+        "target_roles: [Backend Developer]\n",
+        encoding="utf-8",
+    )
+    assert main(["check-profile", "--profile", str(profile_path)]) == 1
+    out = capsys.readouterr().out
+    assert "unrecognized profile field '123'" in out

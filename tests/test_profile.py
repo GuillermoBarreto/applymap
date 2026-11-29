@@ -92,6 +92,8 @@ def test_normalize_dedupes_experience_and_target_roles():
                                "target_roles": ["backend", "backend"]})
     assert p["experience"] == ["built x", "led y"]
     assert p["target_roles"] == ["backend"]
+
+
 def test_load_profile_rejects_duplicate_keys(tmp_path):
     # Two `skills:` blocks in hand-edited YAML used to load fine with the
     # second silently winning, so half the skills vanished with no
@@ -102,6 +104,8 @@ def test_load_profile_rejects_duplicate_keys(tmp_path):
                     encoding="utf-8")
     with pytest.raises(RuntimeError, match="duplicate key 'skills'"):
         profile_mod.load_profile(path)
+
+
 def test_load_profile_rejects_nested_duplicate_keys(tmp_path):
     # The duplicate check applies at every mapping level, not just the
     # top one.
@@ -119,6 +123,8 @@ def test_load_profile_rejects_nested_duplicate_keys(tmp_path):
     )
     with pytest.raises(RuntimeError, match="duplicate key 'a'"):
         profile_mod.load_profile(path)
+
+
 def test_normalize_drops_non_scalar_list_entries():
     # A mapping or sequence nested in a list field (a `- {a: b}` line in
     # hand-edited YAML) used to stringify into garbage like "{'a': 'b'}"
@@ -132,3 +138,11 @@ def test_normalize_drops_non_scalar_list_entries():
     assert p["skills"] == ["python", "123"]
     assert p["experience"] == ["built x"]
     assert p["target_roles"] == []
+
+
+def test_unknown_fields_reports_non_string_keys_as_text():
+    # A bare `123:` line in hand-edited YAML parses as an int key; the
+    # field name is reported as text instead of crashing the caller.
+    assert profile_mod.unknown_fields({123: "oops", "skils": []}) == [
+        "123", "skils",
+    ]

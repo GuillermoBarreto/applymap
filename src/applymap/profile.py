@@ -54,8 +54,13 @@ KNOWN_FIELDS = {"name", "headline", "location", "target_roles", "skills", "exper
 
 
 def unknown_fields(data: Dict[str, Any]) -> List[str]:
-    """Top-level keys normalize() doesn't know, sorted for stable output."""
-    return sorted(set(data) - KNOWN_FIELDS)
+    """Top-level keys normalize() doesn't know, sorted for stable output.
+
+    A hand-edited profile can hold a non-string key (a bare `123:` line
+    in YAML): report it as text instead of crashing difflib's
+    get_close_matches, which only accepts strings.
+    """
+    return sorted(str(key) for key in set(data) - KNOWN_FIELDS)
 
 
 def _read_profile_yaml(path: str | Path | None = None) -> Dict[str, Any]:
