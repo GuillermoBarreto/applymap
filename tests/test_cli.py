@@ -2608,3 +2608,40 @@ def test_check_profile_no_duplicate_warning_without_aliases(tmp_path, capsys):
     assert rc == 0
     out = capsys.readouterr().out
     assert "same skill under different names" not in out
+def test_track_and_status_commands_tolerate_non_string_log_fields(tmp_path, monkeypatch, capsys):
+    # A hand-edited log with a non-string posting (a bare number) used to
+    # crash track in Path() and update-status/untrack --posting in the
+    # same place; a non-string company crashed track in .strip(). The
+    # record simply matches nothing now, so the commands run.
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps([
+            {"date": "2026-10-10", "company": "Acme", "role": "Backend Dev",
+             "score": 67, "status": "applied", "posting": 12345,
+             "posting_sha256": "deadbeef"},
+            {"date": "2026-10-11", "company": 123, "role": "SDE",
+             "score": 82, "status": "interview", "posting": "postings/x.txt",
+             "posting_sha256": "deadbeef"},
+        ]),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    profile_path, posting_path = _write_profile_and_posting(tmp_path)
+    # --posting selectors against the non-string record report no match
+    # instead of crashing.
+    assert main(["update-status", "--company", "Acme", "--role", "Backend Dev",
+                 "--status", "interview", "--posting", "posting.txt"]) == 1
+    assert "No tracked application" in capsys.readouterr().out
+    assert main(["untrack", "--company", "Acme", "--role", "Backend Dev",
+                 "--posting", "posting.txt"]) == 1
+    assert "No tracked application" in capsys.readouterr().out
+    assert main(["track", str(posting_path), "--profile", str(profile_path),
+                 "--company", "Acme", "--role", "Backend Dev"]) == 0
+    # The numeric posting can't be the same file, so this is a new
+    # application, not a duplicate of the hand-edited record.
+    entries = json.loads(log.read_text(encoding="utf-8"))
+    assert len(entries) == 3

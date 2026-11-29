@@ -358,9 +358,12 @@ def _norm_identity(value: str) -> str:
     """Normalize a company/role name for duplicate detection.
 
     Company names typed as "Acme", "acme", or "  Acme " are the same
-    application; compare case- and whitespace-insensitively.
+    application; compare case- and whitespace-insensitively. A
+    hand-edited log can hold a non-string here (a bare 123): str() it
+    instead of crashing on .strip() — the record is still findable
+    under its text form.
     """
-    return (value or "").strip().casefold()
+    return str(value or "").strip().casefold()
 
 
 def _posting_key(value: str) -> str:
@@ -370,9 +373,11 @@ def _posting_key(value: str) -> str:
     change (or hand-edited logs) keep whatever string was passed —
     typically a relative "posting.txt". Resolving against the current
     directory maps both spellings to the same file so the dedup check
-    still recognizes it.
+    still recognizes it. A non-string value (a bare number in a
+    hand-edited log) resolves as its text form instead of crashing
+    Path() — it simply matches nothing.
     """
-    return str(Path(value or "").expanduser().resolve())
+    return str(Path(str(value or "")).expanduser().resolve())
 
 
 def _already_tracked(entries: list, posting_path: str, company: str, role: str,
@@ -389,7 +394,10 @@ def _already_tracked(entries: list, posting_path: str, company: str, role: str,
     company, role = _norm_identity(company), _norm_identity(role)
     base = Path(posting_path).name
     for entry in entries:
-        stored = entry.get("posting") or ""
+        # A hand-edited log can hold a non-string posting (a bare
+        # number): compare its text form instead of crashing Path()
+        # below — it simply matches nothing.
+        stored = str(entry.get("posting") or "")
         if _posting_key(stored) == posting_path:
             same_file = True
         elif Path(stored).name == base:
@@ -766,7 +774,10 @@ def _find_application_indexes(
                 or _norm_identity(entry.get("role")) != role):
             continue
         if selector is not None:
-            stored = entry.get("posting") or ""
+            # A hand-edited log can hold a non-string posting (a bare
+            # number): compare its text form instead of crashing
+            # Path() — it simply matches nothing.
+            stored = str(entry.get("posting") or "")
             # _posting_key resolves a stored relative path the way
             # _already_tracked does: entries logged before absolute-path
             # storage keep "posting.txt", which only matches once both
