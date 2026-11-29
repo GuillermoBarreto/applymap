@@ -358,9 +358,12 @@ def _norm_identity(value: str) -> str:
     """Normalize a company/role name for duplicate detection.
 
     Company names typed as "Acme", "acme", or "  Acme " are the same
-    application; compare case- and whitespace-insensitively.
+    application; compare case- and whitespace-insensitively. A
+    hand-edited log can hold a non-string here (a bare 123): str() it
+    instead of crashing on .strip() — the record is still findable
+    under its text form.
     """
-    return (value or "").strip().casefold()
+    return str(value or "").strip().casefold()
 
 
 def _posting_key(value: str) -> str:
@@ -370,9 +373,11 @@ def _posting_key(value: str) -> str:
     change (or hand-edited logs) keep whatever string was passed —
     typically a relative "posting.txt". Resolving against the current
     directory maps both spellings to the same file so the dedup check
-    still recognizes it.
+    still recognizes it. A non-string value (a bare number in a
+    hand-edited log) resolves as its text form instead of crashing
+    Path() — it simply matches nothing.
     """
-    return str(Path(value or "").expanduser().resolve())
+    return str(Path(str(value or "")).expanduser().resolve())
 
 
 def _already_tracked(entries: list, posting_path: str, company: str, role: str,
@@ -389,7 +394,10 @@ def _already_tracked(entries: list, posting_path: str, company: str, role: str,
     company, role = _norm_identity(company), _norm_identity(role)
     base = Path(posting_path).name
     for entry in entries:
-        stored = entry.get("posting") or ""
+        # A hand-edited log can hold a non-string posting (a bare
+        # number): compare its text form instead of crashing Path()
+        # below — it simply matches nothing.
+        stored = str(entry.get("posting") or "")
         if _posting_key(stored) == posting_path:
             same_file = True
         elif Path(stored).name == base:
@@ -459,9 +467,14 @@ def _load_applications() -> list:
         # A hand-edited status ("Applied", "APPLIED", " applied ") is the
         # same status: normalize it here so stats, followup, and the
         # --status filters all see it, instead of silently dropping the
-        # record from the pipeline.
+        # record from the pipeline. A status that isn't text at all (a
+        # list, a number) is not a status: stats used it as a dict key
+        # and crashed on the unhashable type, so treat it like a
+        # missing one instead.
         if isinstance(entry.get("status"), str):
             entry["status"] = entry["status"].strip().casefold()
+        elif entry.get("status") is not None:
+            entry["status"] = None
     return entries
 
 
@@ -766,7 +779,10 @@ def _find_application_indexes(
                 or _norm_identity(entry.get("role")) != role):
             continue
         if selector is not None:
-            stored = entry.get("posting") or ""
+            # A hand-edited log can hold a non-string posting (a bare
+            # number): compare its text form instead of crashing
+            # Path() — it simply matches nothing.
+            stored = str(entry.get("posting") or "")
             # _posting_key resolves a stored relative path the way
             # _already_tracked does: entries logged before absolute-path
             # storage keep "posting.txt", which only matches once both
