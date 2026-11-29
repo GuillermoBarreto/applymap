@@ -467,9 +467,14 @@ def _load_applications() -> list:
         # A hand-edited status ("Applied", "APPLIED", " applied ") is the
         # same status: normalize it here so stats, followup, and the
         # --status filters all see it, instead of silently dropping the
-        # record from the pipeline.
+        # record from the pipeline. A status that isn't text at all (a
+        # list, a number) is not a status: stats used it as a dict key
+        # and crashed on the unhashable type, so treat it like a
+        # missing one instead.
         if isinstance(entry.get("status"), str):
             entry["status"] = entry["status"].strip().casefold()
+        elif entry.get("status") is not None:
+            entry["status"] = None
     return entries
 
 

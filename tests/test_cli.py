@@ -2645,3 +2645,30 @@ def test_track_and_status_commands_tolerate_non_string_log_fields(tmp_path, monk
     # application, not a duplicate of the hand-edited record.
     entries = json.loads(log.read_text(encoding="utf-8"))
     assert len(entries) == 3
+def test_stats_tolerates_non_string_status(tmp_path, monkeypatch, capsys):
+    # A hand-edited status that isn't text (a list, a mapping) used to
+    # crash stats: the status is a dict key and lists/dicts are
+    # unhashable. It now counts as an unknown status.
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps([
+            {"date": "2026-10-10", "company": "Acme", "role": "Backend Dev",
+             "score": 67, "status": ["applied"], "posting": "a.txt"},
+            {"date": "2026-10-11", "company": "Globex", "role": "SDE",
+             "score": 82, "status": {"state": "applied"}, "posting": "b.txt"},
+        ]),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    assert main(["stats"]) == 0
+    out = capsys.readouterr().out
+    assert "(unknown): 2" in out
+    assert "Average fit score: 74/100" in out
+    assert main(["stats", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["by_status"] == {"(unknown)": 2}
+    assert data["average_score"] == 74
