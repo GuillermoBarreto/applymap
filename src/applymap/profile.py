@@ -92,6 +92,17 @@ def load_profile(path: str | Path | None = None) -> Dict[str, Any]:
     return normalize(_read_profile_yaml(path))
 
 
+def _is_scalar(value) -> bool:
+    """True for a plain YAML scalar a list field can hold.
+
+    A mapping or sequence nested in `skills:` (a `- {a: b}` line in
+    hand-edited YAML) used to stringify into garbage like "{'a': 'b'}"
+    that matched nothing and leaked into reports and cover letters.
+    Only real scalars belong in these lists.
+    """
+    return isinstance(value, (str, int, float, bool))
+
+
 def normalize(data: Dict[str, Any]) -> Dict[str, Any]:
     """Normalize raw profile data into the fields applymap expects."""
     def _as_list(value):
@@ -118,15 +129,15 @@ def normalize(data: Dict[str, Any]) -> Dict[str, Any]:
         "skills": [
             str(s).strip().lower()
             for s in _as_list(data.get("skills", []))
-            if s and str(s).strip()
+            if _is_scalar(s) and s and str(s).strip()
         ],
         # Skills already filtered nulls; experience and target roles did
         # not, so a bare `experience: [null]` in hand-edited YAML leaked
         # the literal string "None" into cover letters and reports.
         "experience": [str(e).strip() for e in _as_list(data.get("experience", []))
-                       if e is not None and str(e).strip()],
+                       if _is_scalar(e) and e is not None and str(e).strip()],
         "target_roles": [str(r).strip() for r in _as_list(data.get("target_roles", []))
-                         if r is not None and str(r).strip()],
+                         if _is_scalar(r) and r is not None and str(r).strip()],
         "location": _as_text(data.get("location", "")),
     }
     # De-duplicate skills while preserving order.
