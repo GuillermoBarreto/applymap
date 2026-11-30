@@ -732,6 +732,19 @@ def test_check_profile_warns_on_unknown_skills(tmp_path, capsys):
     assert "matcher's vocabulary" in out
 
 
+def test_check_profile_accepts_versioned_skills(tmp_path, capsys):
+    # Issue #68 fixed matching for "python3", but check-profile still
+    # called it unknown ("will never match a posting") — it matches as
+    # "python", so the profile is fine.
+    profile_path = _write_sparse_profile(
+        tmp_path, name="T", headline="h", skills=["python3", "sql"],
+        experience=["x"], target_roles=["Backend Dev"],
+    )
+    rc = main(["check-profile", "--profile", str(profile_path)])
+    assert rc == 0
+    assert "Profile looks good." in capsys.readouterr().out
+
+
 def test_check_profile_missing_file_is_friendly_error(tmp_path, capsys):
     rc = main(["check-profile", "--profile", str(tmp_path / "nope.yaml")])
     assert rc == 1
@@ -2608,6 +2621,20 @@ def test_check_profile_no_duplicate_warning_without_aliases(tmp_path, capsys):
     assert rc == 0
     out = capsys.readouterr().out
     assert "same skill under different names" not in out
+
+
+def test_check_profile_warns_on_versioned_duplicate_skills(tmp_path, capsys):
+    # "python3" and "python" match as the same skill, so listing both
+    # is dead weight like the "k8s"/"kubernetes" case.
+    profile_path = _write_sparse_profile(
+        tmp_path, name="T", headline="h",
+        skills=["python3", "python"],
+        experience=["x"], target_roles=["Backend Dev"],
+    )
+    rc = main(["check-profile", "--profile", str(profile_path)])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "python3, python all match as 'python'" in out
 
 
 def test_track_and_status_commands_tolerate_non_string_log_fields(tmp_path, monkeypatch, capsys):

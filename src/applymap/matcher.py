@@ -163,6 +163,19 @@ def _split_compound(token: str) -> List[str]:
     return [p for p in re.split(r"[/-]", token) if p and p != token]
 
 
+def match_key(skill: str) -> str:
+    """The skill a spelling matches as, resolving aliases and versions.
+
+    A versioned spelling ("python3") matches as the bare skill
+    ("python", issue #68), so checks asking "is this a known skill" or
+    "are these the same skill" must use this, not canonicalize() alone:
+    canonicalize("python3") is "python3", which is not a skill on its
+    own.
+    """
+    canon = canonicalize(skill)
+    return _version_base(canon) or canon
+
+
 # A few SKILL_TOKENS are also ordinary English words. Bare "go" and
 # "rest" count as skills only in tech-ish spellings — "Go"/"GO" for the
 # language, "REST" for the API style (issue #6). Unambiguous surface

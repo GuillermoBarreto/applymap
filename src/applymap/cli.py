@@ -1032,7 +1032,7 @@ def cmd_check_profile(args: argparse.Namespace) -> int:
     else:
         unknown = [
             s for s in skills
-            if matcher.canonicalize(s) not in matcher.SKILL_TOKENS
+            if matcher.match_key(s) not in matcher.SKILL_TOKENS
         ]
         if unknown:
             # Point at the likely intended spelling when one is obvious —
@@ -1050,12 +1050,13 @@ def cmd_check_profile(args: argparse.Namespace) -> int:
                 f"never match a posting: {', '.join(hints)}"
             )
     if skills:
-        # Two spellings of one skill ("k8s" and "kubernetes") both match
-        # as the same skill, so one of them is dead weight in the profile.
-        by_canonical: dict = {}
+        # Two spellings of one skill ("k8s" and "kubernetes", or
+        # "python3" and "python") both match as the same skill, so one
+        # of them is dead weight in the profile.
+        by_skill: dict = {}
         for s in skills:
-            by_canonical.setdefault(matcher.canonicalize(s), []).append(s)
-        dupes = {c: names for c, names in by_canonical.items()
+            by_skill.setdefault(matcher.match_key(s), []).append(s)
+        dupes = {c: names for c, names in by_skill.items()
                  if len(names) > 1}
         if dupes:
             details = "; ".join(
