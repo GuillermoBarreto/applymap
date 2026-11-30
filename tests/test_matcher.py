@@ -153,7 +153,9 @@ def test_skill_mentions_counts_repeated_and_alias_forms():
         "clusters need a Kubernetes-minded SRE."
     )
     mentions = matcher.skill_mentions(posting, ["kubernetes", "python"])
-    assert mentions["kubernetes"] == 3  # 2x whole-token "kubernetes" + 1x "k8s"
+    # 2x whole-token "kubernetes" + 1x "k8s" + 1x "Kubernetes-minded":
+    # the hyphenated mention names the skill too, like the extractor.
+    assert mentions["kubernetes"] == 4
     assert mentions["python"] == 0
 
 
@@ -582,3 +584,61 @@ def test_skill_mentions_ignores_component_inside_longer_name():
     assert mentions["javascript"] == 0
     assert mentions["nextjs"] == 1
     assert mentions["node"] == 1
+
+
+def test_extract_finds_slash_joined_skills():
+    # Postings constantly write "Python/Java" or "C/C++": the joined
+    # spelling used to be one token, so neither skill matched at all.
+    found = matcher.extract_required_skills("Python/Java developer needed.")
+    assert "python" in found
+    assert "java" in found
+    found = matcher.extract_required_skills("Experience with C/C++ and Go.")
+    assert "c++" in found
+    assert "go" in found
+    found = matcher.extract_required_skills("React/Node stack.")
+    assert "react" in found
+    assert "node" in found
+    found = matcher.extract_required_skills("Python/JavaScript/TypeScript role.")
+    assert "python" in found
+    assert "javascript" in found
+    assert "typescript" in found
+    # The one slash-joined skill that already worked stays working.
+    assert "ci/cd" in matcher.extract_required_skills("We use CI/CD pipelines.")
+
+
+def test_extract_finds_hyphen_joined_skills():
+    # Same shape with hyphens: "Python-based" is a posting asking for
+    # Python, and "Spring-Boot" is one asking for Spring Boot.
+    found = matcher.extract_required_skills("Python-based tooling.")
+    assert "python" in found
+    found = matcher.extract_required_skills("Spring-Boot microservices.")
+    assert "spring" in found
+    assert "spring boot" in found
+    found = matcher.extract_required_skills("Power-BI dashboards.")
+    assert "power bi" in found
+    found = matcher.extract_required_skills("Node.js-based backend.")
+    assert "node" in found
+
+
+def test_extract_compound_tokens_keep_component_rule():
+    # Splitting "React-Native" must not credit bare React, and the "JS"
+    # in "Node-JS"/"Next-JS" is still part of the framework name.
+    assert matcher.extract_required_skills(
+        "React-Native developer needed.") == ["react-native"]
+    assert matcher.extract_required_skills(
+        "Node-JS backend role.") == ["node"]
+    assert matcher.extract_required_skills(
+        "Next-JS developer.") == ["nextjs"]
+
+
+def test_skill_mentions_counts_compound_tokens():
+    # Counts agree with the extractor: the joined occurrence counts once
+    # per skill, and "REST-API" still counts once, not twice.
+    mentions = matcher.skill_mentions(
+        "Python/Java developer, Python again.", ["python", "java"])
+    assert mentions["python"] == 2
+    assert mentions["java"] == 1
+    mentions = matcher.skill_mentions("Go/Java developer.", ["go"])
+    assert mentions["go"] == 1
+    mentions = matcher.skill_mentions("REST-API design.", ["rest"])
+    assert mentions["rest"] == 1
