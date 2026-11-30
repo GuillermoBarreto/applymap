@@ -152,6 +152,30 @@ def _version_base(token: str) -> str | None:
     return None
 
 
+def _split_compound(token: str) -> List[str]:
+    """Slash- and hyphen-separated parts of a token, minus the token itself.
+
+    "python/java" -> ["python", "java"]; "python-based" -> ["python",
+    "based"]; "node.js" -> [] (nothing to split). A skill joined to
+    another word is one token, so the bare skill never matched: the
+    parts name skills too.
+    """
+    return [p for p in re.split(r"[/-]", token) if p and p != token]
+
+
+def match_key(skill: str) -> str:
+    """The skill a spelling matches as, resolving aliases and versions.
+
+    A versioned spelling ("python3") matches as the bare skill
+    ("python", issue #68), so checks asking "is this a known skill" or
+    "are these the same skill" must use this, not canonicalize() alone:
+    canonicalize("python3") is "python3", which is not a skill on its
+    own.
+    """
+    canon = canonicalize(skill)
+    return _version_base(canon) or canon
+
+
 # A few SKILL_TOKENS are also ordinary English words. Bare "go" and
 # "rest" count as skills only in tech-ish spellings — "Go"/"GO" for the
 # language, "REST" for the API style (issue #6). Unambiguous surface
@@ -237,13 +261,20 @@ def _has_standalone_occurrence(lowered: str, skill: str, spans) -> bool:
     Every spelling that resolves to the skill counts ("js" as well as
     "javascript"), so a posting that says "JavaScript and Next JS"
     still credits JavaScript — only the "JS" inside "Next JS" is
-    absorbed.
+    absorbed. A form joined to another word ("react" in "react/node")
+    counts too: the join names two skills, not a longer name — only an
+    occurrence inside one of the spans is absorbed. Parts ride on their
+    token's span, so "react" inside "react-native" is still covered by
+    the "react native" span.
     """
     forms = [f for f in SKILL_TOKENS | set(SKILL_ALIASES)
              if canonicalize(f) == skill]
-    for form in forms:
-        for match in _phrase_pattern(form).finditer(lowered):
-            if not _covered(match.span(), spans):
+    for match in re.finditer(r"[a-z0-9][a-z0-9+#./\-]*", lowered):
+        token = match.group(0).rstrip(".")
+        span = match.span()
+        for part in [token, *_split_compound(token)]:
+            if (part in forms or _version_base(part) in forms) \
+                    and not _covered(span, spans):
                 return True
     return False
 
@@ -266,15 +297,25 @@ def extract_required_skills(posting: str) -> List[str]:
     lowered = posting.lower()
     # Strip sentence-final dots: "TS." must tokenize as "ts", not "ts.".
     tokens = {t.rstrip(".") for t in tokenize(posting)}
+    # A skill joined to another word ("Python/Java", "Python-based") is
+    # one token, so the bare skill never matched: the parts name skills
+    # too ("python/java" also means python and java).
+    tokens |= {part for t in tokens for part in _split_compound(t)}
     # Version-suffixed spellings ("Python3", "C++17") name the same skill
     # as the bare token, so they match too.
     tokens |= {base for t in tokens if (base := _version_base(t)) is not None}
+    # Hyphens join the words of a multi-word skill ("spring-boot",
+    # "power-bi") the same way: phrase matching reads hyphens as
+    # spaces, so those spellings match "spring boot" and "power bi".
+    # The swap is length-preserving, so the absorbed-component spans
+    # below still line up with the original text.
+    phrase_text = lowered.replace("-", " ")
     found = []
     # Scan both canonical tokens and known aliases; aliases resolve to
     # their canonical form below.
     for skill in sorted(SKILL_TOKENS | set(SKILL_ALIASES)):
         if " " in skill or "/" in skill or "." in skill:
-            if _phrase_in_text(skill, lowered):
+            if _phrase_in_text(skill, phrase_text):
                 found.append(skill)
         elif skill in tokens:
             pattern = _CASE_SENSITIVE_SKILLS.get(skill)
@@ -289,7 +330,7 @@ def extract_required_skills(posting: str) -> List[str]:
     # unless it also appears on its own elsewhere in the posting.
     for component, absorbing in _COMPONENT_ABSORBED_BY.items():
         if component in found and not _has_standalone_occurrence(
-            lowered, component, _absorbed_spans(lowered, absorbing)
+            phrase_text, component, _absorbed_spans(phrase_text, absorbing)
         ):
             found.remove(component)
     return found
@@ -322,6 +363,17 @@ def skill_mentions(posting: str, required: List[str]) -> Dict[str, int]:
     ]
     tokens = [t for t, _ in token_hits]
     token_spans = [span for _, span in token_hits]
+    # Same compound-token rule as extract_required_skills: the parts of
+    # a joined token ("python/java", "python-based") count as mentions
+    # too, riding on the token's span so the absorbed-component rule
+    # below still applies to them.
+    for t, span in token_hits:
+        for part in _split_compound(t):
+            tokens.append(part)
+            token_spans.append(span)
+    # Hyphens join the words of a multi-word skill ("spring-boot"):
+    # phrase counting reads them as spaces, like the extractor does.
+    phrase_text = lowered.replace("-", " ")
     # Same version-suffix rule as extract_required_skills, so the counts
     # always agree with what the extractor found. A version-derived base
     # has no span of its own: it is a standalone spelling ("python3"),
@@ -346,20 +398,25 @@ def skill_mentions(posting: str, required: List[str]) -> Dict[str, int]:
             pattern = _CASE_SENSITIVE_SKILLS.get(form)
             if pattern is not None:
                 # Gated skill: only tokens spelled like the tech term
-                # count ("Go"/"GO", "REST"). The lowercase-equality check
-                # keeps hyphenated forms ("REST-API") from double-counting
-                # here — those count once via their own form below.
-                total += sum(
-                    1 for t in raw_tokens
-                    if t.lower() == form and pattern.search(t)
-                )
+                # count ("Go"/"GO", "REST"). A compound token ("Go/Java")
+                # counts once through the part that matches; a token
+                # that is itself another surface form of the same skill
+                # ("REST-API") is left to that form's own count below,
+                # so one occurrence never counts twice.
+                for t in raw_tokens:
+                    if t.lower() in forms.get(canon, []) and t.lower() != form:
+                        continue
+                    total += sum(
+                        1 for p in _split_compound(t) or [t]
+                        if p.lower() == form and pattern.search(p)
+                    )
             elif " " in form or "/" in form or "." in form:
-                total += _phrase_occurrences(form, lowered)
+                total += _phrase_occurrences(form, phrase_text)
             elif canon in _COMPONENT_ABSORBED_BY:
                 # Same rule as extract_required_skills: a token inside a
                 # longer skill name ("react" in "React Native") is not a
                 # mention of the component skill on its own.
-                spans = _absorbed_spans(lowered, _COMPONENT_ABSORBED_BY[canon])
+                spans = _absorbed_spans(phrase_text, _COMPONENT_ABSORBED_BY[canon])
                 total += sum(
                     1 for t, span in zip(tokens, token_spans)
                     if t == form

@@ -527,8 +527,14 @@ def cmd_applications(args: argparse.Namespace) -> int:
         entries = [e for e in entries if _posting_changed(e)]
     if args.json:
         # Machine-readable output for scripting (e.g. piping into jq).
-        print(json.dumps([{**e, "posting_changed": _posting_changed(e)}
-                         for e in entries], indent=2))
+        # A NaN score (hand-edited log — json.loads accepts the literal)
+        # is not valid JSON, so sanitize it to null like export does;
+        # otherwise the --json output itself fails to parse.
+        print(json.dumps(
+            [{**e,
+              "score": e.get("score") if _is_numeric_score(e.get("score")) else None,
+              "posting_changed": _posting_changed(e)}
+             for e in entries], indent=2))
         return 0
     if not entries:
         if args.changed:
@@ -625,9 +631,14 @@ def _is_numeric_score(value) -> bool:
     accepts both literals), but they are not scores either: round(nan)
     raises ValueError and round(inf) OverflowError, so one bad row used
     to crash `applymap stats`. Only a finite number counts as a score.
+
+    A finite number outside 0-100 is not a score either: the matcher
+    only ever produces 0-100, so a hand-edited 250 or -5 is the same
+    kind of corruption, and it used to print as "250/100" and drag the
+    stats average past 100.
     """
     return (isinstance(value, (int, float)) and not isinstance(value, bool)
-            and math.isfinite(value))
+            and math.isfinite(value) and 0 <= value <= 100)
 
 
 def _as_skill_list(value) -> list:
@@ -1032,7 +1043,7 @@ def cmd_check_profile(args: argparse.Namespace) -> int:
     else:
         unknown = [
             s for s in skills
-            if matcher.canonicalize(s) not in matcher.SKILL_TOKENS
+            if matcher.match_key(s) not in matcher.SKILL_TOKENS
         ]
         if unknown:
             # Point at the likely intended spelling when one is obvious —
@@ -1050,12 +1061,13 @@ def cmd_check_profile(args: argparse.Namespace) -> int:
                 f"never match a posting: {', '.join(hints)}"
             )
     if skills:
-        # Two spellings of one skill ("k8s" and "kubernetes") both match
-        # as the same skill, so one of them is dead weight in the profile.
-        by_canonical: dict = {}
+        # Two spellings of one skill ("k8s" and "kubernetes", or
+        # "python3" and "python") both match as the same skill, so one
+        # of them is dead weight in the profile.
+        by_skill: dict = {}
         for s in skills:
-            by_canonical.setdefault(matcher.canonicalize(s), []).append(s)
-        dupes = {c: names for c, names in by_canonical.items()
+            by_skill.setdefault(matcher.match_key(s), []).append(s)
+        dupes = {c: names for c, names in by_skill.items()
                  if len(names) > 1}
         if dupes:
             details = "; ".join(

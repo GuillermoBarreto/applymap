@@ -732,6 +732,19 @@ def test_check_profile_warns_on_unknown_skills(tmp_path, capsys):
     assert "matcher's vocabulary" in out
 
 
+def test_check_profile_accepts_versioned_skills(tmp_path, capsys):
+    # Issue #68 fixed matching for "python3", but check-profile still
+    # called it unknown ("will never match a posting") — it matches as
+    # "python", so the profile is fine.
+    profile_path = _write_sparse_profile(
+        tmp_path, name="T", headline="h", skills=["python3", "sql"],
+        experience=["x"], target_roles=["Backend Dev"],
+    )
+    rc = main(["check-profile", "--profile", str(profile_path)])
+    assert rc == 0
+    assert "Profile looks good." in capsys.readouterr().out
+
+
 def test_check_profile_missing_file_is_friendly_error(tmp_path, capsys):
     rc = main(["check-profile", "--profile", str(tmp_path / "nope.yaml")])
     assert rc == 1
@@ -766,6 +779,40 @@ def test_applications_json_respects_status_filter(tmp_path, monkeypatch, capsys)
     entries = json.loads(capsys.readouterr().out)
     assert len(entries) == 1
     assert entries[0]["company"] == "Globex"
+
+
+def test_applications_json_sanitizes_non_numeric_scores(tmp_path, monkeypatch, capsys):
+    # A hand-edited log can carry a NaN score (json.loads accepts the
+    # literal); dumping it raw printed a bare NaN, which is not valid
+    # JSON and broke anything piping the output into jq. It reads as
+    # null now, like export --format json already did.
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": "2026-11-20", "company": "Acme", "role": "Backend Dev",
+                 "score": float("nan"), "status": "applied"},
+                {"date": "2026-11-21", "company": "Beta", "role": "SDE",
+                 "score": 80, "status": "applied"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    rc = main(["applications", "--json"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "NaN" not in out
+    entries = json.loads(
+        out, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+    assert entries[0]["company"] == "Beta"
+    assert entries[0]["score"] == 80
+    assert entries[1]["company"] == "Acme"
+    assert entries[1]["score"] is None
 
 
 def test_parser_has_update_status_subcommand():
@@ -949,6 +996,45 @@ def test_stats_ignores_non_finite_scores(tmp_path, monkeypatch, capsys):
     data = json.loads(capsys.readouterr().out)
     assert data["average_score"] == 80
     assert data["best_fit"]["score"] == 80
+
+
+def test_stats_ignores_out_of_range_scores(tmp_path, monkeypatch, capsys):
+    # The matcher only produces 0-100, so a hand-edited 250 or -5 is
+    # corruption like a bool or NaN: it used to print as "250/100" and
+    # drag the average past 100. It counts as no score now, everywhere
+    # _is_numeric_score is the gate.
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": "2026-11-20", "company": "Acme", "role": "Backend Dev",
+                 "score": 250, "status": "applied"},
+                {"date": "2026-11-21", "company": "Beta", "role": "SDE",
+                 "score": -5, "status": "applied"},
+                {"date": "2026-11-22", "company": "Gamma", "role": "SDE",
+                 "score": 80, "status": "applied"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    assert main(["stats"]) == 0
+    out = capsys.readouterr().out
+    assert "Average fit score: 80/100" in out
+    assert "Best fit: Gamma — SDE (80/100)" in out
+    assert "250/100" not in out
+    assert main(["stats", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["average_score"] == 80
+    assert data["best_fit"]["score"] == 80
+    assert main(["applications"]) == 0
+    out = capsys.readouterr().out
+    assert "250/100" not in out
+    assert "n/a" in out
 
 
 def test_parser_has_stats_subcommand():
@@ -2608,6 +2694,20 @@ def test_check_profile_no_duplicate_warning_without_aliases(tmp_path, capsys):
     assert rc == 0
     out = capsys.readouterr().out
     assert "same skill under different names" not in out
+
+
+def test_check_profile_warns_on_versioned_duplicate_skills(tmp_path, capsys):
+    # "python3" and "python" match as the same skill, so listing both
+    # is dead weight like the "k8s"/"kubernetes" case.
+    profile_path = _write_sparse_profile(
+        tmp_path, name="T", headline="h",
+        skills=["python3", "python"],
+        experience=["x"], target_roles=["Backend Dev"],
+    )
+    rc = main(["check-profile", "--profile", str(profile_path)])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "python3, python all match as 'python'" in out
 
 
 def test_track_and_status_commands_tolerate_non_string_log_fields(tmp_path, monkeypatch, capsys):
