@@ -527,8 +527,14 @@ def cmd_applications(args: argparse.Namespace) -> int:
         entries = [e for e in entries if _posting_changed(e)]
     if args.json:
         # Machine-readable output for scripting (e.g. piping into jq).
-        print(json.dumps([{**e, "posting_changed": _posting_changed(e)}
-                         for e in entries], indent=2))
+        # A NaN score (hand-edited log — json.loads accepts the literal)
+        # is not valid JSON, so sanitize it to null like export does;
+        # otherwise the --json output itself fails to parse.
+        print(json.dumps(
+            [{**e,
+              "score": e.get("score") if _is_numeric_score(e.get("score")) else None,
+              "posting_changed": _posting_changed(e)}
+             for e in entries], indent=2))
         return 0
     if not entries:
         if args.changed:

@@ -781,6 +781,40 @@ def test_applications_json_respects_status_filter(tmp_path, monkeypatch, capsys)
     assert entries[0]["company"] == "Globex"
 
 
+def test_applications_json_sanitizes_non_numeric_scores(tmp_path, monkeypatch, capsys):
+    # A hand-edited log can carry a NaN score (json.loads accepts the
+    # literal); dumping it raw printed a bare NaN, which is not valid
+    # JSON and broke anything piping the output into jq. It reads as
+    # null now, like export --format json already did.
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": "2026-11-20", "company": "Acme", "role": "Backend Dev",
+                 "score": float("nan"), "status": "applied"},
+                {"date": "2026-11-21", "company": "Beta", "role": "SDE",
+                 "score": 80, "status": "applied"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    rc = main(["applications", "--json"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "NaN" not in out
+    entries = json.loads(
+        out, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+    assert entries[0]["company"] == "Beta"
+    assert entries[0]["score"] == 80
+    assert entries[1]["company"] == "Acme"
+    assert entries[1]["score"] is None
+
+
 def test_parser_has_update_status_subcommand():
     parser = build_parser()
     subparsers = parser._subparsers._group_actions[0]
