@@ -625,9 +625,14 @@ def _is_numeric_score(value) -> bool:
     accepts both literals), but they are not scores either: round(nan)
     raises ValueError and round(inf) OverflowError, so one bad row used
     to crash `applymap stats`. Only a finite number counts as a score.
+
+    A finite number outside 0-100 is not a score either: the matcher
+    only ever produces 0-100, so a hand-edited 250 or -5 is the same
+    kind of corruption, and it used to print as "250/100" and drag the
+    stats average past 100.
     """
     return (isinstance(value, (int, float)) and not isinstance(value, bool)
-            and math.isfinite(value))
+            and math.isfinite(value) and 0 <= value <= 100)
 
 
 def _as_skill_list(value) -> list:
