@@ -136,8 +136,14 @@ def normalize(data: Dict[str, Any]) -> Dict[str, Any]:
     def _as_text(value):
         # The scalar fields used to pass through raw: a bare `name:` in
         # hand-edited YAML is None, and the cover letter opened with
-        # "Candidate: None — ...". Coerce like the list fields do.
-        return "" if value is None else str(value).strip()
+        # "Candidate: None — ...". Coerce like the list fields do. A
+        # list or mapping here (a `name:` followed by a list, or a
+        # `headline:` mapping) used to stringify into "['Guillermo',
+        # 'Barreto']" and leak into cover letters the same way — only
+        # real scalars are text, the rest is no value.
+        if value is None or not _is_scalar(value):
+            return ""
+        return str(value).strip()
 
     profile = {
         "name": _as_text(data.get("name", "")),

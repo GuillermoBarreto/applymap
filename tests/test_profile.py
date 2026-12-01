@@ -163,3 +163,21 @@ def test_normalize_splits_comma_separated_skills_string():
     # Experience entries legitimately contain commas: only skills split.
     p = profile_mod.normalize({"experience": "built x, shipped y"})
     assert p["experience"] == ["built x, shipped y"]
+
+
+def test_normalize_drops_non_scalar_text_fields():
+    # A list or mapping where a text field belongs (a hand-edited
+    # `name:` followed by a list, or a `headline:` mapping) used to
+    # stringify into "['Guillermo', 'Barreto']" / "{'x': 1}" and leak
+    # into cover letters as "Candidate: ['Guillermo', 'Barreto'] — ...".
+    # Only real scalars belong in these fields; the rest is no value.
+    p = profile_mod.normalize({"name": ["Guillermo", "Barreto"],
+                               "headline": {"x": 1},
+                               "location": ["Chicago", "IL"]})
+    assert p["name"] == ""
+    assert p["headline"] == ""
+    assert p["location"] == ""
+    # Real scalars still coerce to text, as before.
+    p = profile_mod.normalize({"name": 123, "headline": "  Dev  "})
+    assert p["name"] == "123"
+    assert p["headline"] == "Dev"
