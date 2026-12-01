@@ -146,3 +146,38 @@ def test_unknown_fields_reports_non_string_keys_as_text():
     assert profile_mod.unknown_fields({123: "oops", "skils": []}) == [
         "123", "skils",
     ]
+
+
+def test_normalize_splits_comma_separated_skills_string():
+    # Issue #75: a bare `skills: python, javascript` in YAML parses as
+    # one string; it used to load as a single bogus skill that never
+    # matched a posting, so analyze scored 0/100.
+    p = profile_mod.normalize({"skills": "python, javascript"})
+    assert p["skills"] == ["python", "javascript"]
+    # The same slip inside a list entry is the same bug.
+    p = profile_mod.normalize({"skills": ["python, javascript", "sql"]})
+    assert p["skills"] == ["python", "javascript", "sql"]
+    # Empty pieces and stray spaces are dropped, not kept as "" skills.
+    p = profile_mod.normalize({"skills": "python,, javascript , "})
+    assert p["skills"] == ["python", "javascript"]
+    # Experience entries legitimately contain commas: only skills split.
+    p = profile_mod.normalize({"experience": "built x, shipped y"})
+    assert p["experience"] == ["built x, shipped y"]
+
+
+def test_normalize_drops_non_scalar_text_fields():
+    # A list or mapping where a text field belongs (a hand-edited
+    # `name:` followed by a list, or a `headline:` mapping) used to
+    # stringify into "['Guillermo', 'Barreto']" / "{'x': 1}" and leak
+    # into cover letters as "Candidate: ['Guillermo', 'Barreto'] — ...".
+    # Only real scalars belong in these fields; the rest is no value.
+    p = profile_mod.normalize({"name": ["Guillermo", "Barreto"],
+                               "headline": {"x": 1},
+                               "location": ["Chicago", "IL"]})
+    assert p["name"] == ""
+    assert p["headline"] == ""
+    assert p["location"] == ""
+    # Real scalars still coerce to text, as before.
+    p = profile_mod.normalize({"name": 123, "headline": "  Dev  "})
+    assert p["name"] == "123"
+    assert p["headline"] == "Dev"

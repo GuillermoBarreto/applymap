@@ -108,6 +108,19 @@ def _is_scalar(value) -> bool:
     return isinstance(value, (str, int, float, bool))
 
 
+def _skill_parts(value) -> List[str]:
+    """The skill(s) one profile skill entry names.
+
+    A bare `skills: python, javascript` (issue #75) parses as a single
+    YAML string; splitting it here loads the two real skills instead
+    of one bogus skill that never matches a posting. A non-string
+    scalar (a bare `123`) has no commas to split.
+    """
+    if isinstance(value, str):
+        return [part.strip().lower() for part in value.split(",")]
+    return [str(value).strip().lower()]
+
+
 def normalize(data: Dict[str, Any]) -> Dict[str, Any]:
     """Normalize raw profile data into the fields applymap expects."""
     def _as_list(value):
@@ -123,18 +136,28 @@ def normalize(data: Dict[str, Any]) -> Dict[str, Any]:
     def _as_text(value):
         # The scalar fields used to pass through raw: a bare `name:` in
         # hand-edited YAML is None, and the cover letter opened with
-        # "Candidate: None — ...". Coerce like the list fields do.
-        return "" if value is None else str(value).strip()
+        # "Candidate: None — ...". Coerce like the list fields do. A
+        # list or mapping here (a `name:` followed by a list, or a
+        # `headline:` mapping) used to stringify into "['Guillermo',
+        # 'Barreto']" and leak into cover letters the same way — only
+        # real scalars are text, the rest is no value.
+        if value is None or not _is_scalar(value):
+            return ""
+        return str(value).strip()
 
     profile = {
         "name": _as_text(data.get("name", "")),
         "headline": _as_text(data.get("headline", "")),
         # Coerce non-string skills (e.g. a bare `123` in YAML) to strings so
-        # a hand-edited profile never crashes the matcher.
+        # a hand-edited profile never crashes the matcher. A comma-separated
+        # string names several skills (see _skill_parts); empty pieces are
+        # dropped, not kept as "" skills.
         "skills": [
-            str(s).strip().lower()
+            part
             for s in _as_list(data.get("skills", []))
             if _is_scalar(s) and s and str(s).strip()
+            for part in _skill_parts(s)
+            if part
         ],
         # Skills already filtered nulls; experience and target roles did
         # not, so a bare `experience: [null]` in hand-edited YAML leaked
