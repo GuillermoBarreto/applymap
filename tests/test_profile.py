@@ -146,3 +146,20 @@ def test_unknown_fields_reports_non_string_keys_as_text():
     assert profile_mod.unknown_fields({123: "oops", "skils": []}) == [
         "123", "skils",
     ]
+
+
+def test_normalize_splits_comma_separated_skills_string():
+    # Issue #75: a bare `skills: python, javascript` in YAML parses as
+    # one string; it used to load as a single bogus skill that never
+    # matched a posting, so analyze scored 0/100.
+    p = profile_mod.normalize({"skills": "python, javascript"})
+    assert p["skills"] == ["python", "javascript"]
+    # The same slip inside a list entry is the same bug.
+    p = profile_mod.normalize({"skills": ["python, javascript", "sql"]})
+    assert p["skills"] == ["python", "javascript", "sql"]
+    # Empty pieces and stray spaces are dropped, not kept as "" skills.
+    p = profile_mod.normalize({"skills": "python,, javascript , "})
+    assert p["skills"] == ["python", "javascript"]
+    # Experience entries legitimately contain commas: only skills split.
+    p = profile_mod.normalize({"experience": "built x, shipped y"})
+    assert p["experience"] == ["built x, shipped y"]
