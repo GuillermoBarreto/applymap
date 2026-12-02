@@ -745,6 +745,20 @@ def test_check_profile_accepts_versioned_skills(tmp_path, capsys):
     assert "Profile looks good." in capsys.readouterr().out
 
 
+def test_check_profile_accepts_hyphenated_skill_spellings(tmp_path, capsys):
+    # Same shape as the versioned-skill case: "spring-boot" is how
+    # postings spell the skill, so it matches as "spring boot" and is
+    # not unknown vocabulary.
+    profile_path = _write_sparse_profile(
+        tmp_path, name="T", headline="h",
+        skills=["spring-boot", "power-bi", "github-actions"],
+        experience=["x"], target_roles=["Backend Dev"],
+    )
+    rc = main(["check-profile", "--profile", str(profile_path)])
+    assert rc == 0
+    assert "Profile looks good." in capsys.readouterr().out
+
+
 def test_check_profile_missing_file_is_friendly_error(tmp_path, capsys):
     rc = main(["check-profile", "--profile", str(tmp_path / "nope.yaml")])
     assert rc == 1

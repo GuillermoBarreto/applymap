@@ -68,14 +68,28 @@ SKILL_ALIASES = {
     "postgres": "postgresql",
     "node.js": "node",
     "node-js": "node",
+    # Space spellings of the framework-plus-JS names: "Node JS" in a
+    # posting already matched "node" through the token, but a profile
+    # listing "node js" never resolved, so it scored 0.
+    "node js": "node",
+    "react js": "react",
+    "vue js": "vue",
+    "angular js": "angular",
     "next.js": "nextjs",
     "next-js": "nextjs",
     "scikit learn": "scikit-learn",
     "machine-learning": "machine learning",
     "deep-learning": "deep learning",
     "rest-api": "rest",
+    # Space spelling of the API style: "REST API" in a posting already
+    # matched through the gated "REST" token, but a profile listing
+    # "rest api" never resolved.
+    "rest api": "rest",
     "ci-cd": "ci/cd",
     "open-api": "openapi",
+    # Space spelling: "Open API" in a posting matched nothing at all,
+    # so even a profile listing "openapi" scored no requirements.
+    "open api": "openapi",
     "ci cd": "ci/cd",
     # Space spellings common in real postings: "React Native" and "Next JS"
     # used to resolve to "react" / nothing, so a profile listing
@@ -103,19 +117,32 @@ SKILL_ALIASES = {
     "tailwindcss": "tailwind",
     "tailwind-css": "tailwind",
     # Data-stack spellings: "Apache Spark" and "PowerBI" in a posting
-    # must resolve to the same skills as "spark" and "power bi".
+    # must resolve to the same skills as "spark" and "power bi". The
+    # hyphenated spellings ("Apache-Spark", "Power-BI") are the same
+    # skills, and a profile listing them never resolved either.
     "apache spark": "spark",
+    "apache-spark": "spark",
     "powerbi": "power bi",
+    "power-bi": "power bi",
     # Fused spellings common in postings: "SpringBoot" and
     # "ReactNative" are single tokens, so the bare skill never matched.
     "springboot": "spring boot",
+    # Hyphenated spelling: "Spring-Boot" in a posting already matched,
+    # but a profile listing "spring-boot" never resolved.
+    "spring-boot": "spring boot",
     "reactnative": "react-native",
     # Versioned spelling: "OAuth2" in a posting tokenizes as "oauth2",
     # which never matched the bare "oauth" token.
     "oauth2": "oauth",
     # Space spelling: "Hugging Face" in a posting is two words, the
-    # token is one.
+    # token is one. The hyphenated spelling ("Hugging-Face") is the
+    # same skill, and a profile listing it never resolved either.
     "hugging face": "huggingface",
+    "hugging-face": "huggingface",
+    # Hyphenated spelling: "GitHub-Actions" in a posting already
+    # matched through the phrase, but a profile listing
+    # "github-actions" never resolved.
+    "github-actions": "github actions",
 }
 
 

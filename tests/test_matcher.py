@@ -675,3 +675,20 @@ def test_skill_mentions_counts_one_mention_once_across_forms():
         "Apache Spark and Spark again.", ["spark"])
     assert mentions["spark"] == 2
 
+
+def test_hyphenated_and_space_spellings_match_profile_skills():
+    # Postings write these skills hyphenated or spaced ("Spring-Boot",
+    # "Node JS"); a profile listing the same spelling used to score 0
+    # because only the canonical form resolved on the profile side.
+    posting = (
+        "We need Spring Boot, Power BI, GitHub Actions, Hugging Face, "
+        "Apache Spark, Node JS, React JS, Vue JS, Angular JS, Open API "
+        "and REST API experience."
+    )
+    required = matcher.extract_required_skills(posting)
+    for skill in ["spring-boot", "power-bi", "github-actions",
+                  "hugging-face", "apache-spark", "node js",
+                  "react js", "vue js", "angular js", "open api",
+                  "rest api"]:
+        report = matcher.match([skill], required)
+        assert report["matched"], f"{skill} should match {required}"
