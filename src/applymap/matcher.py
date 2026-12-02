@@ -68,14 +68,28 @@ SKILL_ALIASES = {
     "postgres": "postgresql",
     "node.js": "node",
     "node-js": "node",
+    # Space spellings of the framework-plus-JS names: "Node JS" in a
+    # posting already matched "node" through the token, but a profile
+    # listing "node js" never resolved, so it scored 0.
+    "node js": "node",
+    "react js": "react",
+    "vue js": "vue",
+    "angular js": "angular",
     "next.js": "nextjs",
     "next-js": "nextjs",
     "scikit learn": "scikit-learn",
     "machine-learning": "machine learning",
     "deep-learning": "deep learning",
     "rest-api": "rest",
+    # Space spelling of the API style: "REST API" in a posting already
+    # matched through the gated "REST" token, but a profile listing
+    # "rest api" never resolved.
+    "rest api": "rest",
     "ci-cd": "ci/cd",
     "open-api": "openapi",
+    # Space spelling: "Open API" in a posting matched nothing at all,
+    # so even a profile listing "openapi" scored no requirements.
+    "open api": "openapi",
     "ci cd": "ci/cd",
     # Space spellings common in real postings: "React Native" and "Next JS"
     # used to resolve to "react" / nothing, so a profile listing
@@ -103,19 +117,32 @@ SKILL_ALIASES = {
     "tailwindcss": "tailwind",
     "tailwind-css": "tailwind",
     # Data-stack spellings: "Apache Spark" and "PowerBI" in a posting
-    # must resolve to the same skills as "spark" and "power bi".
+    # must resolve to the same skills as "spark" and "power bi". The
+    # hyphenated spellings ("Apache-Spark", "Power-BI") are the same
+    # skills, and a profile listing them never resolved either.
     "apache spark": "spark",
+    "apache-spark": "spark",
     "powerbi": "power bi",
+    "power-bi": "power bi",
     # Fused spellings common in postings: "SpringBoot" and
     # "ReactNative" are single tokens, so the bare skill never matched.
     "springboot": "spring boot",
+    # Hyphenated spelling: "Spring-Boot" in a posting already matched,
+    # but a profile listing "spring-boot" never resolved.
+    "spring-boot": "spring boot",
     "reactnative": "react-native",
     # Versioned spelling: "OAuth2" in a posting tokenizes as "oauth2",
     # which never matched the bare "oauth" token.
     "oauth2": "oauth",
     # Space spelling: "Hugging Face" in a posting is two words, the
-    # token is one.
+    # token is one. The hyphenated spelling ("Hugging-Face") is the
+    # same skill, and a profile listing it never resolved either.
     "hugging face": "huggingface",
+    "hugging-face": "huggingface",
+    # Hyphenated spelling: "GitHub-Actions" in a posting already
+    # matched through the phrase, but a profile listing
+    # "github-actions" never resolved.
+    "github-actions": "github actions",
 }
 
 
@@ -218,11 +245,6 @@ def _phrase_pattern(phrase: str) -> "re.Pattern":
 def _phrase_in_text(phrase: str, lowered: str) -> bool:
     """True when the phrase appears in lowered text as a standalone phrase."""
     return _phrase_pattern(phrase).search(lowered) is not None
-
-
-def _phrase_occurrences(phrase: str, lowered: str) -> int:
-    """Boundary-aware occurrence count of a standalone phrase."""
-    return len(_phrase_pattern(phrase).findall(lowered))
 
 
 # A component word that only appears inside a longer skill name is not a
@@ -348,7 +370,9 @@ def skill_mentions(posting: str, required: List[str]) -> Dict[str, int]:
     what the extractor found. Skills never mentioned map to 0. Bare "go"
     and "rest" only count in their tech spellings ("Go"/"GO", "REST"):
     a lowercase "go" in "we go the extra mile" is plain English, not a
-    mention of the language (issue #28).
+    mention of the language (issue #28). One occurrence counts once
+    even when several surface forms of the skill match it
+    ("docker-compose" is one mention of "docker compose", not two).
     """
     if not isinstance(posting, str):
         raise TypeError(f"posting must be a string, got {type(posting).__name__}")
@@ -376,10 +400,13 @@ def skill_mentions(posting: str, required: List[str]) -> Dict[str, int]:
     phrase_text = lowered.replace("-", " ")
     # Same version-suffix rule as extract_required_skills, so the counts
     # always agree with what the extractor found. A version-derived base
-    # has no span of its own: it is a standalone spelling ("python3"),
-    # never part of a longer skill name.
-    tokens += [base for t in tokens if (base := _version_base(t)) is not None]
-    token_spans += [None] * (len(tokens) - len(token_spans))
+    # rides on its token's span ("python3" is one mention of python,
+    # not a second one): the count below merges it with any other form
+    # matching the same text instead of counting the mention twice.
+    versioned = [(base, span) for t, span in zip(tokens, token_spans)
+                 if (base := _version_base(t)) is not None]
+    tokens += [base for base, _ in versioned]
+    token_spans += [span for _, span in versioned]
     # Case-preserving tokens, for the gated skills above: the lowered
     # tokens can't tell "Go" the language from "go" the English word.
     raw_tokens = [
@@ -393,7 +420,18 @@ def skill_mentions(posting: str, required: List[str]) -> Dict[str, int]:
     mentions = {}
     for skill in required:
         canon = canonicalize(skill)
-        total = 0
+        # Occurrence spans (start, end) in the lowered posting, one per
+        # mention. A single mention can match several surface forms of
+        # the same skill — "docker-compose" is both the token
+        # "docker-compose" and the phrase "docker compose", "Apache
+        # Spark" is both the token "spark" and the phrase "apache
+        # spark", "REST API" is both the gated token "REST" and the
+        # phrase "rest api" — so spans are collected first and merged
+        # before counting: overlapping spans are one mention, not two.
+        # The old code summed one count per form, so a posting that
+        # said "docker-compose" once reported "mentioned 2x" and
+        # inflated the rank tie-breaker the same way.
+        spans: list = []
         for form in forms.get(canon, [canon]):
             pattern = _CASE_SENSITIVE_SKILLS.get(form)
             if pattern is not None:
@@ -402,28 +440,43 @@ def skill_mentions(posting: str, required: List[str]) -> Dict[str, int]:
                 # counts once through the part that matches; a token
                 # that is itself another surface form of the same skill
                 # ("REST-API") is left to that form's own count below,
-                # so one occurrence never counts twice.
-                for t in raw_tokens:
+                # so one occurrence never counts twice. The part rides
+                # on its token's span, like the compound parts above.
+                for (_, span), t in zip(token_hits, raw_tokens):
                     if t.lower() in forms.get(canon, []) and t.lower() != form:
                         continue
-                    total += sum(
-                        1 for p in _split_compound(t) or [t]
-                        if p.lower() == form and pattern.search(p)
-                    )
+                    if any(p.lower() == form and pattern.search(p)
+                           for p in _split_compound(t) or [t]):
+                        spans.append(span)
             elif " " in form or "/" in form or "." in form:
-                total += _phrase_occurrences(form, phrase_text)
+                spans.extend(
+                    m.span() for m in _phrase_pattern(form).finditer(phrase_text)
+                )
             elif canon in _COMPONENT_ABSORBED_BY:
                 # Same rule as extract_required_skills: a token inside a
                 # longer skill name ("react" in "React Native") is not a
                 # mention of the component skill on its own.
-                spans = _absorbed_spans(phrase_text, _COMPONENT_ABSORBED_BY[canon])
-                total += sum(
-                    1 for t, span in zip(tokens, token_spans)
+                absorbed = _absorbed_spans(phrase_text, _COMPONENT_ABSORBED_BY[canon])
+                spans.extend(
+                    span for t, span in zip(tokens, token_spans)
                     if t == form
-                    and (span is None or not _covered(span, spans))
+                    and (span is None or not _covered(span, absorbed))
                 )
             else:
-                total += sum(1 for t in tokens if t == form)
+                spans.extend(
+                    span for t, span in zip(tokens, token_spans)
+                    if t == form
+                )
+        # Merge overlapping spans, then count what remains.
+        located = sorted(s for s in spans if s is not None)
+        total = len(spans) - len(located)
+        end = -1
+        for start, stop in located:
+            if start >= end:
+                total += 1
+                end = stop
+            elif stop > end:
+                end = stop
         mentions[skill] = total
     return mentions
 
