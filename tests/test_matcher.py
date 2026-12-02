@@ -642,3 +642,36 @@ def test_skill_mentions_counts_compound_tokens():
     assert mentions["go"] == 1
     mentions = matcher.skill_mentions("REST-API design.", ["rest"])
     assert mentions["rest"] == 1
+
+
+def test_skill_mentions_counts_one_mention_once_across_forms():
+    # One mention can match several surface forms of the same skill:
+    # "docker-compose" is both the token "docker-compose" and the
+    # phrase "docker compose"; "Apache Spark" is both the token
+    # "spark" and the phrase "apache spark". Either way it is one
+    # mention, not two — the old code summed one count per form.
+    cases = [
+        ("We use docker-compose daily.", ["docker compose"], 1),
+        ("We use machine-learning every day.", ["machine learning"], 1),
+        ("We use deep-learning models.", ["deep learning"], 1),
+        ("We use CI-CD pipelines.", ["ci/cd"], 1),
+        ("We use scikit-learn daily.", ["scikit-learn"], 1),
+        ("We use react-native daily.", ["react-native"], 1),
+        ("We use Apache Spark daily.", ["spark"], 1),
+        ("We use next-js daily.", ["nextjs"], 1),
+        ("We use node-js daily.", ["node"], 1),
+        ("We use OAuth2 daily.", ["oauth"], 1),
+        ("We use tailwind-css daily.", ["tailwind"], 1),
+        ("We use REST API design.", ["rest"], 1),
+    ]
+    for posting, required, expected in cases:
+        mentions = matcher.skill_mentions(posting, required)
+        assert mentions[required[0]] == expected, posting
+    # ...and two real mentions still count twice.
+    mentions = matcher.skill_mentions(
+        "docker-compose and Docker Compose.", ["docker compose"])
+    assert mentions["docker compose"] == 2
+    mentions = matcher.skill_mentions(
+        "Apache Spark and Spark again.", ["spark"])
+    assert mentions["spark"] == 2
+
