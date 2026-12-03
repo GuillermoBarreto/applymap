@@ -180,14 +180,17 @@ def _version_base(token: str) -> str | None:
 
 
 def _split_compound(token: str) -> List[str]:
-    """Slash- and hyphen-separated parts of a token, minus the token itself.
+    """Slash-, hyphen-, and plus-separated parts of a token, minus the token itself.
 
     "python/java" -> ["python", "java"]; "python-based" -> ["python",
-    "based"]; "node.js" -> [] (nothing to split). A skill joined to
-    another word is one token, so the bare skill never matched: the
-    parts name skills too.
+    "based"]; "python+java" -> ["python", "java"]; "node.js" -> []
+    (nothing to split). A skill joined to another word is one token, so
+    the bare skill never matched: the parts name skills too. The plus
+    split skips "++", so "c++" survives as a part ("c/c++" still names
+    "c++") instead of being shredded into "c".
     """
-    return [p for p in re.split(r"[/-]", token) if p and p != token]
+    return [p for p in re.split(r"[/-]|(?<!\+)\+(?!\+)", token)
+            if p and p != token]
 
 
 def match_key(skill: str) -> str:
