@@ -6,6 +6,7 @@ personal details are never committed. See examples/profile.example.yaml.
 
 from __future__ import annotations
 
+import math
 import os
 from pathlib import Path
 from typing import Any, Dict, List
@@ -103,9 +104,17 @@ def _is_scalar(value) -> bool:
     A mapping or sequence nested in `skills:` (a `- {a: b}` line in
     hand-edited YAML) used to stringify into garbage like "{'a': 'b'}"
     that matched nothing and leaked into reports and cover letters.
-    Only real scalars belong in these lists.
+    Only real scalars belong in these lists. A bool is not one: an
+    unquoted `yes` in YAML parses as True, which used to become the
+    skill "true" or the name "True". Neither is a non-finite float: a
+    `.nan` or `.inf` in hand-edited YAML used to stringify into "nan"
+    and "inf" and leak the same way.
     """
-    return isinstance(value, (str, int, float, bool))
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, float) and not math.isfinite(value):
+        return False
+    return isinstance(value, (str, int, float))
 
 
 def _skill_parts(value) -> List[str]:

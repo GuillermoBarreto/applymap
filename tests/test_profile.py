@@ -181,3 +181,38 @@ def test_normalize_drops_non_scalar_text_fields():
     p = profile_mod.normalize({"name": 123, "headline": "  Dev  "})
     assert p["name"] == "123"
     assert p["headline"] == "Dev"
+
+
+def test_normalize_drops_non_finite_and_boolean_scalars():
+    # A `.nan` or `.inf` in hand-edited YAML parses as a float, and an
+    # unquoted `yes` parses as True; all three used to stringify into
+    # "nan" / "inf" / "True" and leak into cover letters as a name or a
+    # skill that never matches. They are no value at all.
+    p = profile_mod.normalize({
+        "name": float("nan"), "headline": float("inf"),
+        "skills": [float("nan"), "python", True],
+        "experience": [float("inf")], "target_roles": [True],
+        "location": float("nan"),
+    })
+    assert p["name"] == ""
+    assert p["headline"] == ""
+    assert p["skills"] == ["python"]
+    assert p["experience"] == []
+    assert p["target_roles"] == []
+    assert p["location"] == ""
+    # Real scalars still coerce, as before.
+    p = profile_mod.normalize({"name": 123, "skills": [123, 3.5]})
+    assert p["name"] == "123"
+    assert p["skills"] == ["123", "3.5"]
+
+
+def test_load_profile_drops_nan_and_boolean_values_from_yaml(tmp_path):
+    path = tmp_path / "profile.yaml"
+    path.write_text(
+        "name: .nan\nskills: [.nan, python]\nheadline: yes\n",
+        encoding="utf-8",
+    )
+    prof = profile_mod.load_profile(path)
+    assert prof["name"] == ""
+    assert prof["headline"] == ""
+    assert prof["skills"] == ["python"]
