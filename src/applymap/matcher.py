@@ -376,6 +376,10 @@ def skill_mentions(posting: str, required: List[str]) -> Dict[str, int]:
     """
     if not isinstance(posting, str):
         raise TypeError(f"posting must be a string, got {type(posting).__name__}")
+    if isinstance(required, str):
+        # Same bare-string rule as match(): a bare "python" is one
+        # skill, not six one-letter ones.
+        required = [required]
     lowered = posting.lower()
     # Raw token list (not the deduped set from tokenize): duplicates matter
     # for counting. Spans ride along so a component skill (see
@@ -492,6 +496,15 @@ def match(profile_skills: List[str], required: List[str]) -> Dict[str, object]:
     (and no_requirements is True) instead of 0 — a bare 0/100 is
     indistinguishable from a true 0% fit (issue #10).
     """
+    if isinstance(profile_skills, str):
+        # A bare "python" where a list belongs used to iterate character
+        # by character, so match("python", ["python"]) scored 0/100 and
+        # match(["python"], "python") reported p/y/t/h/o/n as required
+        # skills. The profile loader wraps bare strings the same way;
+        # do it here too.
+        profile_skills = [profile_skills]
+    if isinstance(required, str):
+        required = [required]
     have = {canonicalize(s) for s in profile_skills}
     # A versioned profile skill ("python3", "c++17") names the same skill
     # as the bare posting spelling (issue #68): the posting side already

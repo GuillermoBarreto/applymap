@@ -692,3 +692,20 @@ def test_hyphenated_and_space_spellings_match_profile_skills():
                   "rest api"]:
         report = matcher.match([skill], required)
         assert report["matched"], f"{skill} should match {required}"
+
+
+def test_match_treats_a_bare_string_as_one_skill():
+    # A bare "python" where a list belongs used to iterate character by
+    # character, so match("python", ["python"]) scored 0/100 and
+    # match(["python"], "python") reported p/y/t/h/o/n as required.
+    report = matcher.match("python", ["python"])
+    assert report["score"] == 100
+    assert report["matched"] == ["python"]
+    report = matcher.match(["python"], "python")
+    assert report["score"] == 100
+    assert report["required"] == ["python"]
+
+
+def test_skill_mentions_treats_a_bare_string_as_one_skill():
+    mentions = matcher.skill_mentions("Python python", "python")
+    assert mentions == {"python": 2}
