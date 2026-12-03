@@ -325,8 +325,11 @@ def cmd_track(args: argparse.Namespace) -> int:
               "still logged.)")
     record = {
         "date": _track_date(args.date),
-        "company": args.company or "",
-        "role": args.role or "",
+        # Company, role, and notes are stored stripped: "  Acme  " typed
+        # on the command line used to stay padded in the log forever and
+        # print as a blank-looking company in `applications`.
+        "company": (args.company or "").strip(),
+        "role": (args.role or "").strip(),
         "posting": posting_path,
         # Content hash of the posting text: two different postings that
         # share a filename are not the same application (issue #54), so
@@ -337,13 +340,13 @@ def cmd_track(args: argparse.Namespace) -> int:
         "missing_skills": report["missing"],
         # Free-text note (recruiter name, referral, deadline): shown in
         # `applications` and exported, so the context stays with the record.
-        "notes": args.notes or "",
+        "notes": (args.notes or "").strip(),
         "status": args.status,
     }
     TRACKING_PATH.parent.mkdir(parents=True, exist_ok=True)
     entries = _load_applications()  # friendly error on corrupted log, not a traceback
-    if _already_tracked(entries, posting_path, args.company or "",
-                        args.role or "", record["posting_sha256"]):
+    if _already_tracked(entries, posting_path, record["company"],
+                        record["role"], record["posting_sha256"]):
         return 0
     entries.append(record)
     _save_applications(entries)

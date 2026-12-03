@@ -2809,3 +2809,22 @@ def test_check_profile_reports_non_string_field_name(tmp_path, capsys):
     assert main(["check-profile", "--profile", str(profile_path)]) == 1
     out = capsys.readouterr().out
     assert "unrecognized profile field '123'" in out
+
+
+def test_track_strips_whitespace_from_company_role_and_notes(tmp_path, monkeypatch):
+    # Padded values typed on the command line used to stay padded in the
+    # log forever, printing as a blank-looking company in `applications`
+    # and a trailing dash for a whitespace-only note.
+    import json
+    from applymap import cli as cli_mod
+
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", tmp_path / "applications.json")
+    profile_path, posting_path = _write_profile_and_posting(tmp_path)
+    rc = main(["track", str(posting_path), "--profile", str(profile_path),
+               "--company", "  Acme  ", "--role", "  Backend Dev ",
+               "--notes", "   "])
+    assert rc == 0
+    record = json.loads((tmp_path / "applications.json").read_text(encoding="utf-8"))[0]
+    assert record["company"] == "Acme"
+    assert record["role"] == "Backend Dev"
+    assert record["notes"] == ""
