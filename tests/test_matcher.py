@@ -692,3 +692,44 @@ def test_hyphenated_and_space_spellings_match_profile_skills():
                   "rest api"]:
         report = matcher.match([skill], required)
         assert report["matched"], f"{skill} should match {required}"
+
+
+def test_match_treats_a_bare_string_as_one_skill():
+    # A bare "python" where a list belongs used to iterate character by
+    # character, so match("python", ["python"]) scored 0/100 and
+    # match(["python"], "python") reported p/y/t/h/o/n as required.
+    report = matcher.match("python", ["python"])
+    assert report["score"] == 100
+    assert report["matched"] == ["python"]
+    report = matcher.match(["python"], "python")
+    assert report["score"] == 100
+    assert report["required"] == ["python"]
+
+
+def test_skill_mentions_treats_a_bare_string_as_one_skill():
+    mentions = matcher.skill_mentions("Python python", "python")
+    assert mentions == {"python": 2}
+
+
+def test_extract_finds_plus_joined_skills():
+    # Postings write "Python+Java" the same way they write
+    # "Python/Java"; the plus used to keep it one token, so neither
+    # skill matched at all.
+    found = matcher.extract_required_skills("Python+Java developer needed.")
+    assert "python" in found
+    assert "java" in found
+    found = matcher.extract_required_skills("React+Node stack.")
+    assert "react" in found
+    assert "node" in found
+    # "c++" still matches as itself: splitting it only adds "c".
+    assert matcher.extract_required_skills("C++ developer.") == ["c++"]
+    assert matcher.extract_required_skills("C++17 experience.") == ["c++"]
+
+
+def test_skill_mentions_counts_plus_joined_skills():
+    mentions = matcher.skill_mentions(
+        "Python+Java developer, Python again.", ["python", "java"])
+    assert mentions["python"] == 2
+    assert mentions["java"] == 1
+    mentions = matcher.skill_mentions("C++ and C++ again.", ["c++"])
+    assert mentions["c++"] == 2

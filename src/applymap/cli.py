@@ -325,8 +325,11 @@ def cmd_track(args: argparse.Namespace) -> int:
               "still logged.)")
     record = {
         "date": _track_date(args.date),
-        "company": args.company or "",
-        "role": args.role or "",
+        # Company, role, and notes are stored stripped: "  Acme  " typed
+        # on the command line used to stay padded in the log forever and
+        # print as a blank-looking company in `applications`.
+        "company": (args.company or "").strip(),
+        "role": (args.role or "").strip(),
         "posting": posting_path,
         # Content hash of the posting text: two different postings that
         # share a filename are not the same application (issue #54), so
@@ -337,13 +340,13 @@ def cmd_track(args: argparse.Namespace) -> int:
         "missing_skills": report["missing"],
         # Free-text note (recruiter name, referral, deadline): shown in
         # `applications` and exported, so the context stays with the record.
-        "notes": args.notes or "",
+        "notes": (args.notes or "").strip(),
         "status": args.status,
     }
     TRACKING_PATH.parent.mkdir(parents=True, exist_ok=True)
     entries = _load_applications()  # friendly error on corrupted log, not a traceback
-    if _already_tracked(entries, posting_path, args.company or "",
-                        args.role or "", record["posting_sha256"]):
+    if _already_tracked(entries, posting_path, record["company"],
+                        record["role"], record["posting_sha256"]):
         return 0
     entries.append(record)
     _save_applications(entries)
@@ -595,10 +598,10 @@ def cmd_export(args: argparse.Namespace) -> int:
             ])
             for e in entries:
                 writer.writerow([
-                    e.get("date", ""),
-                    e.get("company", ""),
-                    e.get("role", ""),
-                    e.get("status", ""),
+                    _as_text_cell(e.get("date", "")),
+                    _as_text_cell(e.get("company", "")),
+                    _as_text_cell(e.get("role", "")),
+                    _as_text_cell(e.get("status", "")),
                     # A bool score (hand-edited log, issue #66) is not a
                     # number: export a blank cell, not "True".
                     e.get("score") if _is_numeric_score(e.get("score")) else "",
@@ -608,10 +611,10 @@ def cmd_export(args: argparse.Namespace) -> int:
                     # raised TypeError, killing the whole export.
                     "; ".join(_as_skill_list(e.get("matched_skills"))),
                     "; ".join(_as_skill_list(e.get("missing_skills"))),
-                    e.get("posting", ""),
+                    _as_text_cell(e.get("posting", "")),
                     # Records tracked before --notes existed have no notes
                     # field; export an empty cell, not the literal "None".
-                    e.get("notes", ""),
+                    _as_text_cell(e.get("notes", "")),
                     # "true"/"false" to match the JSON boolean below.
                     str(_posting_changed(e)).lower(),
                 ])
@@ -660,6 +663,27 @@ def _as_skill_list(value) -> list:
     if isinstance(value, list):
         return [item for item in value if isinstance(item, str)]
     return []
+
+
+def _as_text_cell(value) -> str:
+    """A CSV cell from a hand-edited log: plain text, never a repr.
+
+    A list or mapping where a text field belongs (a `company: [Acme]`
+    line in hand-edited JSON) used to land in the spreadsheet as the
+    literal "['Acme']". Only plain text is a cell; anything else is
+    blank, like a missing field. A finite number keeps its text form
+    (an int date still exports as 20261127); a bool or a non-finite
+    float is not text.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return ""
+    if isinstance(value, float) and not math.isfinite(value):
+        return ""
+    if isinstance(value, (str, int, float)):
+        return str(value)
+    return ""
 
 
 def _most_missing_skills(entries: list, limit: int = 5) -> list:
