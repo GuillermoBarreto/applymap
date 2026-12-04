@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import math
 import os
+import re
 from pathlib import Path
 from typing import Any, Dict, List
 
 import yaml
+
+from . import matcher
 
 DEFAULT_PROFILE_PATH = Path(os.environ.get("APPLYMAP_PROFILE", "~/.applymap/profile.yaml")).expanduser()
 
@@ -124,10 +127,32 @@ def _skill_parts(value) -> List[str]:
     YAML string; splitting it here loads the two real skills instead
     of one bogus skill that never matches a posting. A non-string
     scalar (a bare `123`) has no commas to split.
+
+    The same slip with other separators: "python; javascript",
+    "python+java", and "python/java" are one string too, so they split
+    the same way. A plus next to another plus is not a separator, so
+    "c++" survives (same guard as the matcher's compound split), and a
+    slash only splits when the whole entry is not already one skill —
+    "ci/cd" stays whole, "python/java" names two.
     """
-    if isinstance(value, str):
-        return [part.strip().lower() for part in value.split(",")]
-    return [str(value).strip().lower()]
+    if not isinstance(value, str):
+        return [str(value).strip().lower()]
+    parts = []
+    for chunk in re.split(r"[,;]", value):
+        chunk = chunk.strip().lower()
+        if not chunk:
+            continue
+        if "/" in chunk and matcher.match_key(chunk) not in matcher.SKILL_TOKENS:
+            pieces = [piece.strip() for piece in chunk.split("/")]
+        else:
+            pieces = [chunk]
+        for piece in pieces:
+            parts.extend(
+                part.strip()
+                for part in re.split(r"(?<!\+)\+(?!\+)", piece)
+                if part.strip()
+            )
+    return parts
 
 
 def normalize(data: Dict[str, Any]) -> Dict[str, Any]:

@@ -165,6 +165,25 @@ def test_normalize_splits_comma_separated_skills_string():
     assert p["experience"] == ["built x, shipped y"]
 
 
+def test_normalize_splits_semicolon_plus_and_slash_joined_skills():
+    # The same slip as the comma case with other separators: "python;
+    # javascript", "python+java", and "python/java" in a hand-edited
+    # profile used to load as one bogus skill each, so analyze scored
+    # 0/100 against a posting asking for either skill.
+    p = profile_mod.normalize(
+        {"skills": ["python; javascript", "python+java", "python/java"]}
+    )
+    assert p["skills"] == ["python", "javascript", "java"]
+    # "c++" keeps its pluses, and "ci/cd" is one skill, not two.
+    p = profile_mod.normalize({"skills": ["c++", "ci/cd"]})
+    assert p["skills"] == ["c++", "ci/cd"]
+    # And the split skills actually match now: this scored 0 before.
+    from applymap import matcher
+
+    p = profile_mod.normalize({"skills": ["python+java"]})
+    assert matcher.match(p["skills"], ["python", "java"])["score"] == 100
+
+
 def test_normalize_drops_non_scalar_text_fields():
     # A list or mapping where a text field belongs (a hand-edited
     # `name:` followed by a list, or a `headline:` mapping) used to
