@@ -2858,3 +2858,34 @@ def test_export_writes_blank_cells_for_non_string_text_fields(tmp_path, monkeypa
     assert rows[1][2] == "Backend Dev"
     assert rows[1][7] == ""   # posting
     assert rows[1][8] == ""   # notes
+
+
+def test_applications_text_hides_non_string_text_fields(tmp_path, monkeypatch, capsys):
+    # Export already blanks these (see the test above); the plain text
+    # listing used to print the Python repr instead ("['Acme']",
+    # "{'title': 'Dev'}", "['call', 'Dana']"), so a hand-edited log
+    # leaked its raw shape into the report. Non-string fields read as
+    # unknown now, like a missing field, and valid fields are untouched.
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [{"date": {"y": 2026}, "company": ["Acme"],
+              "role": {"title": "Dev"}, "score": 80, "status": "applied",
+              "posting": "/tmp/no-such-posting.txt",
+              "notes": ["call", "Dana"]}]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    assert main(["applications"]) == 0
+    out = capsys.readouterr().out
+    assert "{'y': 2026}" not in out
+    assert "['Acme']" not in out
+    assert "{'title': 'Dev'}" not in out
+    assert "['call', 'Dana']" not in out
+    assert "(unknown company)" in out
+    assert "(unknown role)" in out

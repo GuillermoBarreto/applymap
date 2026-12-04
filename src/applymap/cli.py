@@ -548,16 +548,21 @@ def cmd_applications(args: argparse.Namespace) -> int:
             print("No applications tracked yet. Log one with `applymap track`.")
         return 0
     for e in sorted(entries, key=_sort_date, reverse=True):
-        company = e.get("company") or "(unknown company)"
-        role = e.get("role") or "(unknown role)"
+        # A list or mapping where a text field belongs (a hand-edited
+        # log) used to print here as its Python repr; export already
+        # blanks those cells, so the listing reads them the same way.
+        company = _as_text_cell(e.get("company")) or "(unknown company)"
+        role = _as_text_cell(e.get("role")) or "(unknown role)"
         # A null score means the posting had no recognizable skills when
         # it was tracked (issue #10) — "n/a", never "None/100".
         score = e.get("score")
         score_txt = f"{score}/100" if _is_numeric_score(score) else "n/a"
-        line = (f"{e.get('date', '?')}  {score_txt}  "
+        date = _as_text_cell(e.get("date")) or "?"
+        line = (f"{date}  {score_txt}  "
                 f"{company} — {role}  [{e.get('status', '?')}]")
-        if e.get("notes"):
-            line += f"  — {e['notes']}"
+        notes = _as_text_cell(e.get("notes"))
+        if notes:
+            line += f"  — {notes}"
         if _posting_changed(e):
             line += "  (posting changed since tracked)"
         print(line)
