@@ -2889,3 +2889,35 @@ def test_applications_text_hides_non_string_text_fields(tmp_path, monkeypatch, c
     assert "['call', 'Dana']" not in out
     assert "(unknown company)" in out
     assert "(unknown role)" in out
+
+
+def test_followup_text_hides_non_string_company_and_role(tmp_path, monkeypatch, capsys):
+    # The applications listing blanks these (see the test above); the
+    # followup listing still printed the Python repr instead
+    # ("['Acme']", "{'title': 'Dev'}"), so a hand-edited log leaked
+    # its raw shape into the nudge list. Non-string fields read as
+    # unknown now, like a missing field. The date stays a real date
+    # string: only records with a parseable date are listed at all.
+    import datetime
+    import json
+
+    from applymap import cli as cli_mod
+
+    today = datetime.date.today()
+    old = (today - datetime.timedelta(days=45)).isoformat()
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [{"date": old, "company": ["Acme"],
+              "role": {"title": "Dev"}, "score": 80, "status": "applied",
+              "posting": "/tmp/no-such-posting.txt"}]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    assert main(["followup"]) == 0
+    out = capsys.readouterr().out
+    assert "['Acme']" not in out
+    assert "{'title': 'Dev'}" not in out
+    assert "(unknown company)" in out
+    assert "(unknown role)" in out
