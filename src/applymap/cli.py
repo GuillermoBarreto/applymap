@@ -961,8 +961,12 @@ def cmd_followup(args: argparse.Namespace) -> int:
     print(f"{len(stale)} application(s) waiting {args.days}+ days — "
           f"time to follow up:\n")
     for waiting, e in stale:
-        company = e.get("company") or "(unknown company)"
-        role = e.get("role") or "(unknown role)"
+        # A list or mapping where a text field belongs (a hand-edited
+        # log) used to print here as its Python repr; the applications
+        # listing already blanks those cells, so followup reads them
+        # the same way.
+        company = _as_text_cell(e.get("company")) or "(unknown company)"
+        role = _as_text_cell(e.get("role")) or "(unknown role)"
         line = (f"  {waiting}d  [{e.get('status')}]  {company} — {role} "
                 f"(logged {e.get('date')})")
         if _posting_changed(e):
