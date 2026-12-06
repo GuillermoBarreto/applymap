@@ -558,8 +558,10 @@ def cmd_applications(args: argparse.Namespace) -> int:
         score = e.get("score")
         score_txt = f"{score}/100" if _is_numeric_score(score) else "n/a"
         date = _as_text_cell(e.get("date")) or "?"
+        # A non-string status loads as None (see _load_applications)
+        # and used to print here as the literal "None".
         line = (f"{date}  {score_txt}  "
-                f"{company} — {role}  [{e.get('status', '?')}]")
+                f"{company} — {role}  [{e.get('status') or '?'}]")
         notes = _as_text_cell(e.get("notes"))
         if notes:
             line += f"  — {notes}"

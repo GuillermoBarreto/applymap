@@ -377,6 +377,31 @@ def test_applications_tolerates_non_string_date(tmp_path, monkeypatch, capsys):
     assert "Acme" in out_csv.read_text(encoding="utf-8")
 
 
+def test_applications_shows_unknown_status_for_non_string_status(tmp_path, monkeypatch, capsys):
+    # A hand-edited status that isn't text loads as None (see
+    # _load_applications), and the listing printed it as the literal
+    # "[None]". It reads as unknown now, like a missing status.
+    import json
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": "2026-10-10", "company": "Acme",
+                 "role": "Backend Dev", "score": 67,
+                 "status": ["applied"]},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    assert main(["applications"]) == 0
+    out = capsys.readouterr().out
+    assert "[None]" not in out
+    assert "Acme — Backend Dev  [?]" in out
+
+
 def test_track_corrupted_log_is_friendly_error(tmp_path, monkeypatch, capsys):
     from applymap import cli as cli_mod
 
