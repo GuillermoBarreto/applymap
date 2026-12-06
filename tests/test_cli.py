@@ -895,6 +895,48 @@ def test_update_status_ambiguous_match_lists_candidates(tmp_path, monkeypatch, c
     assert all(e["status"] == "applied" for e in entries)
 
 
+def test_ambiguous_match_listings_hide_non_string_fields(tmp_path, monkeypatch, capsys):
+    # The candidate listings printed the raw log values, so a
+    # hand-edited date or posting showed as its Python repr and a
+    # non-string status (normalized to None on load) showed as the
+    # literal "None". Both listings blank those cells now, like the
+    # applications listing does.
+    import json
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": ["2026-10-10"], "company": "Acme",
+                 "role": "Backend Dev", "score": 67,
+                 "status": ["applied"], "posting": ["/a.txt"]},
+                {"date": "2026-10-11", "company": "Acme",
+                 "role": "Backend Dev", "score": 50, "status": "applied",
+                 "posting": "/b.txt"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    rc = main(["update-status", "--company", "Acme", "--role", "Backend Dev",
+               "--status", "interview"])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "Multiple applications" in out
+    assert "['2026-10-10']" not in out
+    assert "['/a.txt']" not in out
+    assert "[None]" not in out
+    assert "[?]  ?" in out
+    rc = main(["untrack", "--company", "Acme", "--role", "Backend Dev"])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "Multiple applications" in out
+    assert "['2026-10-10']" not in out
+    assert "['/a.txt']" not in out
+    assert "[None]" not in out
+
+
 def test_track_warns_when_no_skills_recognized(tmp_path, monkeypatch, capsys):
     import json
     from applymap import cli as cli_mod
