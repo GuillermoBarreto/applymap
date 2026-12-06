@@ -755,8 +755,12 @@ def cmd_stats(args: argparse.Namespace) -> int:
             key=lambda e: e.get("score")
             if _is_numeric_score(e.get("score")) else -1,
         )
-        company = best.get("company") or "(unknown company)"
-        role = best.get("role") or "(unknown role)"
+        # A list or mapping where a text field belongs (a hand-edited
+        # log) used to print here as its Python repr; the applications
+        # and followup listings already blank those cells, so stats
+        # reads them the same way (issue #82).
+        company = _as_text_cell(best.get("company")) or "(unknown company)"
+        role = _as_text_cell(best.get("role")) or "(unknown role)"
         print(f"\nAverage fit score: {avg}/100")
         print(f"Best fit: {company} — {role} ({best.get('score')}/100)")
     if most_missing:

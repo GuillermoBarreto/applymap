@@ -955,6 +955,35 @@ def test_stats_summarizes_by_status_average_and_best_fit(tmp_path, monkeypatch, 
     assert "Best fit: Globex — SDE (82/100)" in out
 
 
+def test_stats_best_fit_hides_non_string_company_and_role(tmp_path, monkeypatch, capsys):
+    # Issue #82: the Best fit line printed the raw log value, so a
+    # hand-edited `company: ["Acme"]` on the best-fitting record showed
+    # "['Acme']". Non-string fields read as unknown now, like the
+    # applications and followup listings do.
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": "2026-11-20", "company": ["Acme"],
+                 "role": {"title": "Dev"}, "score": 90, "status": "applied"},
+                {"date": "2026-11-21", "company": "Beta", "role": "SDE",
+                 "score": 80, "status": "applied"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    assert main(["stats"]) == 0
+    out = capsys.readouterr().out
+    assert "['Acme']" not in out
+    assert "{'title': 'Dev'}" not in out
+    assert "Best fit: (unknown company) — (unknown role) (90/100)" in out
+
+
 def test_stats_json_reports_totals_statuses_and_best_fit(tmp_path, monkeypatch, capsys):
     import json
 
