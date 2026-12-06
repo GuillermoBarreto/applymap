@@ -731,7 +731,11 @@ def cmd_stats(args: argparse.Namespace) -> int:
                 key=lambda e: e.get("score")
                 if _is_numeric_score(e.get("score")) else -1,
             )
-            best = {"company": top.get("company"), "role": top.get("role"),
+            # Same non-string rule as the text line below: a list or
+            # mapping where company/role belongs is not a name a JSON
+            # consumer can use, so it reads as null instead.
+            best = {"company": _as_text_cell(top.get("company")) or None,
+                    "role": _as_text_cell(top.get("role")) or None,
                     "score": top.get("score")}
         print(json.dumps({
             "total": len(entries),

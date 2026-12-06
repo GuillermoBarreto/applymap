@@ -997,6 +997,33 @@ def test_stats_json_reports_totals_statuses_and_best_fit(tmp_path, monkeypatch, 
     assert data["best_fit"] == {"company": "Globex", "role": "SDE", "score": 82}
 
 
+def test_stats_json_best_fit_nulls_non_string_company_and_role(tmp_path, monkeypatch, capsys):
+    # Same family as the text line (issue #82), on the JSON side: a
+    # list or mapping where company/role belongs is not a name, so the
+    # field reads as null instead of leaking the raw shape to scripts.
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": "2026-11-20", "company": ["Acme"],
+                 "role": {"title": "Dev"}, "score": 90, "status": "applied"},
+                {"date": "2026-11-21", "company": "Beta", "role": "SDE",
+                 "score": 80, "status": "applied"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    rc = main(["stats", "--json"])
+    assert rc == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["best_fit"] == {"company": None, "role": None, "score": 90}
+
+
 def test_stats_json_empty_log_reports_zeros(tmp_path, monkeypatch, capsys):
     import json
 
