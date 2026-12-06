@@ -377,6 +377,31 @@ def test_applications_tolerates_non_string_date(tmp_path, monkeypatch, capsys):
     assert "Acme" in out_csv.read_text(encoding="utf-8")
 
 
+def test_applications_shows_unknown_status_for_non_string_status(tmp_path, monkeypatch, capsys):
+    # A hand-edited status that isn't text loads as None (see
+    # _load_applications), and the listing printed it as the literal
+    # "[None]". It reads as unknown now, like a missing status.
+    import json
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": "2026-10-10", "company": "Acme",
+                 "role": "Backend Dev", "score": 67,
+                 "status": ["applied"]},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    assert main(["applications"]) == 0
+    out = capsys.readouterr().out
+    assert "[None]" not in out
+    assert "Acme — Backend Dev  [?]" in out
+
+
 def test_track_corrupted_log_is_friendly_error(tmp_path, monkeypatch, capsys):
     from applymap import cli as cli_mod
 
@@ -895,6 +920,48 @@ def test_update_status_ambiguous_match_lists_candidates(tmp_path, monkeypatch, c
     assert all(e["status"] == "applied" for e in entries)
 
 
+def test_ambiguous_match_listings_hide_non_string_fields(tmp_path, monkeypatch, capsys):
+    # The candidate listings printed the raw log values, so a
+    # hand-edited date or posting showed as its Python repr and a
+    # non-string status (normalized to None on load) showed as the
+    # literal "None". Both listings blank those cells now, like the
+    # applications listing does.
+    import json
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": ["2026-10-10"], "company": "Acme",
+                 "role": "Backend Dev", "score": 67,
+                 "status": ["applied"], "posting": ["/a.txt"]},
+                {"date": "2026-10-11", "company": "Acme",
+                 "role": "Backend Dev", "score": 50, "status": "applied",
+                 "posting": "/b.txt"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    rc = main(["update-status", "--company", "Acme", "--role", "Backend Dev",
+               "--status", "interview"])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "Multiple applications" in out
+    assert "['2026-10-10']" not in out
+    assert "['/a.txt']" not in out
+    assert "[None]" not in out
+    assert "[?]  ?" in out
+    rc = main(["untrack", "--company", "Acme", "--role", "Backend Dev"])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "Multiple applications" in out
+    assert "['2026-10-10']" not in out
+    assert "['/a.txt']" not in out
+    assert "[None]" not in out
+
+
 def test_track_warns_when_no_skills_recognized(tmp_path, monkeypatch, capsys):
     import json
     from applymap import cli as cli_mod
@@ -955,6 +1022,35 @@ def test_stats_summarizes_by_status_average_and_best_fit(tmp_path, monkeypatch, 
     assert "Best fit: Globex — SDE (82/100)" in out
 
 
+def test_stats_best_fit_hides_non_string_company_and_role(tmp_path, monkeypatch, capsys):
+    # Issue #82: the Best fit line printed the raw log value, so a
+    # hand-edited `company: ["Acme"]` on the best-fitting record showed
+    # "['Acme']". Non-string fields read as unknown now, like the
+    # applications and followup listings do.
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": "2026-11-20", "company": ["Acme"],
+                 "role": {"title": "Dev"}, "score": 90, "status": "applied"},
+                {"date": "2026-11-21", "company": "Beta", "role": "SDE",
+                 "score": 80, "status": "applied"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    assert main(["stats"]) == 0
+    out = capsys.readouterr().out
+    assert "['Acme']" not in out
+    assert "{'title': 'Dev'}" not in out
+    assert "Best fit: (unknown company) — (unknown role) (90/100)" in out
+
+
 def test_stats_json_reports_totals_statuses_and_best_fit(tmp_path, monkeypatch, capsys):
     import json
 
@@ -966,6 +1062,33 @@ def test_stats_json_reports_totals_statuses_and_best_fit(tmp_path, monkeypatch, 
     assert data["by_status"] == {"applied": 1, "interview": 1}
     assert data["average_score"] == 74  # round((67 + 82) / 2)
     assert data["best_fit"] == {"company": "Globex", "role": "SDE", "score": 82}
+
+
+def test_stats_json_best_fit_nulls_non_string_company_and_role(tmp_path, monkeypatch, capsys):
+    # Same family as the text line (issue #82), on the JSON side: a
+    # list or mapping where company/role belongs is not a name, so the
+    # field reads as null instead of leaking the raw shape to scripts.
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": "2026-11-20", "company": ["Acme"],
+                 "role": {"title": "Dev"}, "score": 90, "status": "applied"},
+                {"date": "2026-11-21", "company": "Beta", "role": "SDE",
+                 "score": 80, "status": "applied"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    rc = main(["stats", "--json"])
+    assert rc == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["best_fit"] == {"company": None, "role": None, "score": 90}
 
 
 def test_stats_json_empty_log_reports_zeros(tmp_path, monkeypatch, capsys):
@@ -1809,6 +1932,37 @@ def test_untrack_removes_matching_entry(tmp_path, monkeypatch, capsys):
     assert "Removed Acme" in capsys.readouterr().out
     entries = json.loads(log.read_text(encoding="utf-8"))
     assert [e["company"] for e in entries] == ["Beta"]
+
+
+def test_untrack_removal_hides_non_string_company_and_role(tmp_path, monkeypatch, capsys):
+    # The removal message printed the raw log value, so a hand-edited
+    # `company: ["Acme"]` showed "['Acme']" on the way out. Non-string
+    # fields read as unknown now, like the listings do. The match uses
+    # the record's text form ("['Acme']"), which is how the duplicate
+    # check sees a non-string company too.
+    import json
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": "2026-10-01", "company": ["Acme"],
+                 "role": {"title": "Dev"}, "score": 70, "status": "applied",
+                 "posting": "/a.txt"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    rc = main(["untrack", "--company", "['Acme']",
+               "--role", "{'title': 'Dev'}"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "['Acme']" not in out
+    assert "{'title': 'Dev'}" not in out
+    assert "Removed (unknown company) — (unknown role)" in out
+    assert json.loads(log.read_text(encoding="utf-8")) == []
 
 
 def test_untrack_not_found_is_friendly_error(tmp_path, monkeypatch, capsys):

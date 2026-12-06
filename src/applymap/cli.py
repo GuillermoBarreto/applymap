@@ -558,8 +558,10 @@ def cmd_applications(args: argparse.Namespace) -> int:
         score = e.get("score")
         score_txt = f"{score}/100" if _is_numeric_score(score) else "n/a"
         date = _as_text_cell(e.get("date")) or "?"
+        # A non-string status loads as None (see _load_applications)
+        # and used to print here as the literal "None".
         line = (f"{date}  {score_txt}  "
-                f"{company} — {role}  [{e.get('status', '?')}]")
+                f"{company} — {role}  [{e.get('status') or '?'}]")
         notes = _as_text_cell(e.get("notes"))
         if notes:
             line += f"  — {notes}"
@@ -731,7 +733,11 @@ def cmd_stats(args: argparse.Namespace) -> int:
                 key=lambda e: e.get("score")
                 if _is_numeric_score(e.get("score")) else -1,
             )
-            best = {"company": top.get("company"), "role": top.get("role"),
+            # Same non-string rule as the text line below: a list or
+            # mapping where company/role belongs is not a name a JSON
+            # consumer can use, so it reads as null instead.
+            best = {"company": _as_text_cell(top.get("company")) or None,
+                    "role": _as_text_cell(top.get("role")) or None,
                     "score": top.get("score")}
         print(json.dumps({
             "total": len(entries),
@@ -755,8 +761,12 @@ def cmd_stats(args: argparse.Namespace) -> int:
             key=lambda e: e.get("score")
             if _is_numeric_score(e.get("score")) else -1,
         )
-        company = best.get("company") or "(unknown company)"
-        role = best.get("role") or "(unknown role)"
+        # A list or mapping where a text field belongs (a hand-edited
+        # log) used to print here as its Python repr; the applications
+        # and followup listings already blank those cells, so stats
+        # reads them the same way (issue #82).
+        company = _as_text_cell(best.get("company")) or "(unknown company)"
+        role = _as_text_cell(best.get("role")) or "(unknown role)"
         print(f"\nAverage fit score: {avg}/100")
         print(f"Best fit: {company} — {role} ({best.get('score')}/100)")
     if most_missing:
@@ -854,8 +864,14 @@ def cmd_update_status(args: argparse.Namespace) -> int:
             score = e.get("score")
             score_txt = (f"{score}/100"
                          if _is_numeric_score(score) else "n/a")
-            print(f"  {e.get('date', '?')}  {score_txt}  "
-                  f"[{e.get('status', '?')}]  {e.get('posting', '?')}")
+            # A list or mapping where a text field belongs (a
+            # hand-edited log) used to print here as its Python repr;
+            # a non-string status is normalized to None on load, which
+            # printed as the literal "None". Blank them the way the
+            # applications listing does.
+            print(f"  {_as_text_cell(e.get('date')) or '?'}  {score_txt}  "
+                  f"[{_as_text_cell(e.get('status')) or '?'}]  "
+                  f"{_as_text_cell(e.get('posting')) or '?'}")
         print("Re-run with --posting <posting file> to pick one.")
         return 1
     entries[matches[0]]["status"] = args.status
@@ -890,14 +906,22 @@ def cmd_untrack(args: argparse.Namespace) -> int:
         print(f"Multiple applications match '{args.company}' — '{args.role}':")
         for i in matches:
             e = entries[i]
-            print(f"  {e.get('date', '?')}  "
-                  f"[{e.get('status', '?')}]  {e.get('posting', '?')}")
+            # Same non-string rule as the update-status listing above:
+            # a list or mapping prints as its Python repr, and a
+            # non-string status loads as None and prints literally.
+            print(f"  {_as_text_cell(e.get('date')) or '?'}  "
+                  f"[{_as_text_cell(e.get('status')) or '?'}]  "
+                  f"{_as_text_cell(e.get('posting')) or '?'}")
         print("Re-run with --posting <posting file> to pick one.")
         return 1
     removed = entries.pop(matches[0])
     _save_applications(entries)
-    company = removed.get("company") or "(unknown company)"
-    role = removed.get("role") or "(unknown role)"
+    # A list or mapping where a text field belongs (a hand-edited log)
+    # used to print here as its Python repr; the applications and
+    # followup listings already blank those cells, so the removal
+    # message reads them the same way.
+    company = _as_text_cell(removed.get("company")) or "(unknown company)"
+    role = _as_text_cell(removed.get("role")) or "(unknown role)"
     print(f"Removed {company} — {role} "
           f"(logged {removed.get('date', 'on an unknown date')}).")
     return 0
