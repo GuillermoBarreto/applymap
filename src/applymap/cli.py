@@ -904,8 +904,12 @@ def cmd_untrack(args: argparse.Namespace) -> int:
         return 1
     removed = entries.pop(matches[0])
     _save_applications(entries)
-    company = removed.get("company") or "(unknown company)"
-    role = removed.get("role") or "(unknown role)"
+    # A list or mapping where a text field belongs (a hand-edited log)
+    # used to print here as its Python repr; the applications and
+    # followup listings already blank those cells, so the removal
+    # message reads them the same way.
+    company = _as_text_cell(removed.get("company")) or "(unknown company)"
+    role = _as_text_cell(removed.get("role")) or "(unknown role)"
     print(f"Removed {company} — {role} "
           f"(logged {removed.get('date', 'on an unknown date')}).")
     return 0

@@ -1867,6 +1867,37 @@ def test_untrack_removes_matching_entry(tmp_path, monkeypatch, capsys):
     assert [e["company"] for e in entries] == ["Beta"]
 
 
+def test_untrack_removal_hides_non_string_company_and_role(tmp_path, monkeypatch, capsys):
+    # The removal message printed the raw log value, so a hand-edited
+    # `company: ["Acme"]` showed "['Acme']" on the way out. Non-string
+    # fields read as unknown now, like the listings do. The match uses
+    # the record's text form ("['Acme']"), which is how the duplicate
+    # check sees a non-string company too.
+    import json
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": "2026-10-01", "company": ["Acme"],
+                 "role": {"title": "Dev"}, "score": 70, "status": "applied",
+                 "posting": "/a.txt"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    rc = main(["untrack", "--company", "['Acme']",
+               "--role", "{'title': 'Dev'}"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "['Acme']" not in out
+    assert "{'title': 'Dev'}" not in out
+    assert "Removed (unknown company) — (unknown role)" in out
+    assert json.loads(log.read_text(encoding="utf-8")) == []
+
+
 def test_untrack_not_found_is_friendly_error(tmp_path, monkeypatch, capsys):
     import json
     from applymap import cli as cli_mod
