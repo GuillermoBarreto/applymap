@@ -530,14 +530,13 @@ def cmd_applications(args: argparse.Namespace) -> int:
         entries = [e for e in entries if _posting_changed(e)]
     if args.json:
         # Machine-readable output for scripting (e.g. piping into jq).
-        # A NaN score (hand-edited log — json.loads accepts the literal)
-        # is not valid JSON, so sanitize it to null like export does;
-        # otherwise the --json output itself fails to parse.
-        print(json.dumps(
-            [{**e,
-              "score": e.get("score") if _is_numeric_score(e.get("score")) else None,
-              "posting_changed": _posting_changed(e)}
-             for e in entries], indent=2))
+        # Text fields are blanked like the text listing and the CSV
+        # export (see _json_entry): the raw record used to hand scripts
+        # a company that was a list. A NaN score (hand-edited log —
+        # json.loads accepts the literal) is not valid JSON, so it is
+        # nulled like export does; otherwise the --json output itself
+        # fails to parse.
+        print(json.dumps([_json_entry(e) for e in entries], indent=2))
         return 0
     if not entries:
         if args.changed:
@@ -587,14 +586,11 @@ def cmd_export(args: argparse.Namespace) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     if args.format == "json":
         # Same posting_changed flag `applications --json` adds: an export
-        # that drops it hides which stored scores may be stale.
+        # that drops it hides which stored scores may be stale. Text
+        # fields are blanked like the CSV branch (see _json_entry).
         out.write_text(json.dumps(
-            [{**e,
-              # A bool score (hand-edited log, issue #66) is not a number:
-              # export null, not true, like the CSV branch blanks the cell.
-              "score": e.get("score") if _is_numeric_score(e.get("score")) else None,
-              "posting_changed": _posting_changed(e)} for e in entries],
-            indent=2) + "\n", encoding="utf-8")
+            [_json_entry(e) for e in entries], indent=2) + "\n",
+            encoding="utf-8")
     else:
         with open(out, "w", newline="", encoding="utf-8") as fh:
             writer = csv.writer(fh)
@@ -691,6 +687,31 @@ def _as_text_cell(value) -> str:
     if isinstance(value, (str, int, float)):
         return str(value)
     return ""
+
+
+def _json_entry(entry: dict) -> dict:
+    """A tracked application safe for --json output.
+
+    The text listings already blank a list or mapping where a text
+    field belongs (via _as_text_cell) and the CSV export does the same,
+    but the --json outputs spread the raw record, so a hand-edited log
+    handed scripts a company that was a list and a role that was a
+    dict. Text fields are blanked the same way here, skill lists are
+    coerced the way export does, and a bool score is nulled, not true
+    (issue #66). A missing key stays missing and a null stays null;
+    only a present non-text value is blanked.
+    """
+    out = {**entry,
+           "score": entry.get("score")
+           if _is_numeric_score(entry.get("score")) else None,
+           "posting_changed": _posting_changed(entry)}
+    for field in ("date", "company", "role", "status", "posting", "notes"):
+        if field in out and out[field] is not None:
+            out[field] = _as_text_cell(out[field])
+    for field in ("matched_skills", "missing_skills"):
+        if field in out:
+            out[field] = _as_skill_list(out[field])
+    return out
 
 
 def _most_missing_skills(entries: list, limit: int = 5) -> list:
@@ -970,14 +991,20 @@ def cmd_followup(args: argparse.Namespace) -> int:
     if getattr(args, "json", False):
         # Machine-readable form of the same list, for scripts: the other
         # report commands (analyze, rank, applications, stats) already
-        # offer one, followup was the odd one out.
-        print(json.dumps([
-            {"days_waiting": waiting, "date": e.get("date"),
-             "company": e.get("company"), "role": e.get("role"),
-             "status": e.get("status"), "notes": e.get("notes"),
-             "posting": e.get("posting"),
-             "posting_changed": _posting_changed(e)}
-            for waiting, e in stale], indent=2))
+        # offer one, followup was the odd one out. Text fields are
+        # blanked like the text listing below (see _json_entry).
+        rows = []
+        for waiting, e in stale:
+            sanitized = _json_entry(e)
+            rows.append({"days_waiting": waiting,
+                         "date": sanitized.get("date"),
+                         "company": sanitized.get("company"),
+                         "role": sanitized.get("role"),
+                         "status": sanitized.get("status"),
+                         "notes": sanitized.get("notes"),
+                         "posting": sanitized.get("posting"),
+                         "posting_changed": sanitized["posting_changed"]})
+        print(json.dumps(rows, indent=2))
         return 0
     if not stale:
         print(f"No applications waiting {args.days}+ days. All caught up.")
@@ -992,7 +1019,7 @@ def cmd_followup(args: argparse.Namespace) -> int:
         company = _as_text_cell(e.get("company")) or "(unknown company)"
         role = _as_text_cell(e.get("role")) or "(unknown role)"
         line = (f"  {waiting}d  [{e.get('status')}]  {company} — {role} "
-                f"(logged {e.get('date')})")
+                f"(logged {_as_text_cell(e.get('date')) or '?'})")
         if _posting_changed(e):
             # The posting was edited after tracking, so the score this
             # nudge is based on may be stale — say so, like `applications`.

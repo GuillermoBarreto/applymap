@@ -854,6 +854,43 @@ def test_applications_json_sanitizes_non_numeric_scores(tmp_path, monkeypatch, c
     assert entries[1]["score"] is None
 
 
+def test_applications_json_blanks_non_string_text_fields(tmp_path, monkeypatch, capsys):
+    # The text listing and the CSV export already blank a list or
+    # mapping where a text field belongs; applications --json spread
+    # the raw record instead, so a hand-edited log handed scripts a
+    # company that was a list and a role that was a dict. Non-string
+    # fields read blank now, like a missing field, a bare skill string
+    # reads as one skill, and valid fields are untouched.
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [{"date": {"y": 2026}, "company": ["Acme"],
+              "role": {"title": "Dev"}, "score": 67, "status": "applied",
+              "posting": {"path": "p.txt"}, "notes": ["call", "Dana"],
+              "matched_skills": "python",
+              "missing_skills": ["docker", 5, True]}]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    rc = main(["applications", "--json"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "['Acme']" not in out
+    assert "{'title': 'Dev'}" not in out
+    entries = json.loads(out)
+    assert entries == [
+        {"date": "", "company": "", "role": "", "score": 67,
+         "status": "applied", "posting": "", "notes": "",
+         "matched_skills": ["python"], "missing_skills": ["docker"],
+         "posting_changed": False}
+    ]
+
+
 def test_parser_has_update_status_subcommand():
     parser = build_parser()
     subparsers = parser._subparsers._group_actions[0]
@@ -1302,6 +1339,36 @@ def test_export_json_writes_records(tmp_path, monkeypatch, capsys):
     assert "(json)" in capsys.readouterr().out
 
 
+def test_export_json_blanks_non_string_text_fields(tmp_path, monkeypatch, capsys):
+    # Same gap as applications --json (see the test above): the JSON
+    # export spread the raw record while the CSV branch blanked the
+    # same fields. Non-string fields read blank now; valid fields and
+    # the posting_changed flag are untouched.
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [{"date": {"y": 2026}, "company": ["Acme"],
+              "role": {"title": "Dev"}, "score": 67, "status": "applied",
+              "posting": {"path": "p.txt"}, "notes": ["call", "Dana"]}]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    out = tmp_path / "apps.json"
+    rc = main(["export", "--csv", str(out), "--format", "json"])
+    assert rc == 0
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert data == [
+        {"date": "", "company": "", "role": "", "score": 67,
+         "status": "applied", "posting": "", "notes": "",
+         "posting_changed": False}
+    ]
+
+
 def test_export_still_defaults_to_csv(tmp_path, monkeypatch):
     _seed_applications_log(tmp_path, monkeypatch)
     out = tmp_path / "apps.csv"
@@ -1461,6 +1528,36 @@ def test_followup_json_includes_notes_and_posting(tmp_path, monkeypatch, capsys)
          "role": "Dev", "status": "applied",
          "notes": "Recruiter: Dana, deadline Nov 20",
          "posting": "postings/staleco-dev.txt", "posting_changed": False}
+    ]
+
+
+def test_followup_json_blanks_non_string_text_fields(tmp_path, monkeypatch, capsys):
+    # Same gap as applications --json: followup --json read the raw
+    # record while the text listing blanked the same fields. Non-string
+    # fields read blank now; the wait and the valid fields are untouched.
+    import datetime
+    import json
+    from applymap import cli as cli_mod
+
+    today = datetime.date.today()
+    old = (today - datetime.timedelta(days=45)).isoformat()
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [{"date": old, "company": ["StaleCo"],
+              "role": {"title": "Dev"}, "score": 80, "status": "applied",
+              "notes": ["call Dana"], "posting": {"path": "x.txt"}}]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    rc = main(["followup", "--json"])
+    assert rc == 0
+    parsed = json.loads(capsys.readouterr().out)
+    assert parsed == [
+        {"days_waiting": 45, "date": old, "company": "",
+         "role": "", "status": "applied", "notes": "",
+         "posting": "", "posting_changed": False}
     ]
 
 
@@ -3075,3 +3172,31 @@ def test_followup_text_hides_non_string_company_and_role(tmp_path, monkeypatch, 
     assert "{'title': 'Dev'}" not in out
     assert "(unknown company)" in out
     assert "(unknown role)" in out
+
+
+def test_followup_text_blanks_non_string_date(tmp_path, monkeypatch, capsys):
+    # The followup listing blanked a non-string company and role, but
+    # the "(logged ...)" date still printed raw. A record whose track
+    # date is a mapping still lists when its `updated` date parses, so
+    # the line printed the dict repr. The date reads as unknown now,
+    # like the applications listing does for a missing date.
+    import datetime
+    import json
+
+    from applymap import cli as cli_mod
+
+    today = datetime.date.today()
+    old = (today - datetime.timedelta(days=45)).isoformat()
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [{"date": {"y": 2026}, "updated": old, "company": "StaleCo",
+              "role": "Dev", "score": 80, "status": "applied"}]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    assert main(["followup"]) == 0
+    out = capsys.readouterr().out
+    assert "{'y': 2026}" not in out
+    assert "(logged ?)" in out
