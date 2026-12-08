@@ -455,6 +455,41 @@ def test_extract_backend_alias_spellings():
     assert report["matched"] == ["oauth", "react-native", "spring boot"]
 
 
+def test_extract_finds_api_aws_data_and_framework_tokens():
+    # API tooling, AWS services, data tools, and frameworks that show
+    # up constantly in postings but were missing from the vocabulary,
+    # so those postings scored on the few generic skills they happened
+    # to mention.
+    found = matcher.extract_required_skills(
+        "Backend engineer: Postman, EKS, ECS, RDS, SQS, SNS, "
+        "CloudFormation, CloudWatch, Flink, Hive, Presto, Trino, "
+        "ClickHouse, DuckDB, Polars, Storybook, Webpack, ESLint, "
+        "Hibernate, JPA, Micronaut, Quarkus, Deno, Bun, ArgoCD, Istio, "
+        "Consul, Vault, Splunk, New Relic, SAML, LDAP, SSO.")
+    assert found == [
+        "argocd", "bun", "clickhouse", "cloudformation", "cloudwatch",
+        "consul", "deno", "duckdb", "ecs", "eks", "eslint", "flink",
+        "hibernate", "hive", "istio", "jpa", "ldap", "micronaut",
+        "new relic", "polars", "postman", "presto", "quarkus", "rds",
+        "saml", "sns", "splunk", "sqs", "sso", "storybook", "trino",
+        "vault", "webpack",
+    ]
+
+
+def test_extract_swagger_argo_cd_and_cloud_formation_aliases():
+    # "Swagger" is the tooling for OpenAPI, "Argo CD" is two words,
+    # and "Cloud Formation" is two words; each must resolve to the
+    # same skill as the bare token, on both sides of a match.
+    found = matcher.extract_required_skills(
+        "Swagger docs, Argo-CD deploys, Cloud Formation templates.")
+    assert "openapi" in found
+    assert "argocd" in found
+    assert "cloudformation" in found
+    report = matcher.match(
+        ["swagger", "argo cd", "cloud formation"], found)
+    assert report["matched"] == ["argocd", "cloudformation", "openapi"]
+
+
 def test_extract_finds_platform_and_tool_tokens():
     # Languages, platforms and tools that show up constantly in postings
     # but were missing from the vocabulary, so those postings scored on

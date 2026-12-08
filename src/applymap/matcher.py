@@ -55,6 +55,13 @@ SKILL_TOKENS = {
     "neo4j", "firestore", "sqlalchemy", "langchain", "huggingface",
     "opencv", "mlflow", "apache", "windows", "android", "ios",
     "wordpress", "shopify", "unity", "puppet", "datadog", "sentry",
+    # API tooling, AWS services, data tools, and frameworks that show
+    # up constantly in postings but were missed entirely.
+    "postman", "eks", "ecs", "rds", "sqs", "sns", "cloudformation",
+    "cloudwatch", "flink", "hive", "presto", "trino", "clickhouse",
+    "duckdb", "polars", "storybook", "webpack", "eslint", "hibernate",
+    "jpa", "micronaut", "quarkus", "deno", "bun", "argocd", "istio",
+    "consul", "vault", "splunk", "new relic", "saml", "ldap", "sso",
 }
 
 
@@ -143,6 +150,17 @@ SKILL_ALIASES = {
     # matched through the phrase, but a profile listing
     # "github-actions" never resolved.
     "github-actions": "github actions",
+    # Swagger is the tooling for OpenAPI: a posting asking for one
+    # means the other, so they resolve to the same skill.
+    "swagger": "openapi",
+    # Space spelling: "Argo CD" in a posting is two words, the token
+    # is one. The hyphenated spelling ("Argo-CD") is the same skill,
+    # and a profile listing it never resolved either.
+    "argo cd": "argocd",
+    "argo-cd": "argocd",
+    # Space spelling: "Cloud Formation" in a posting is two words,
+    # the token is one.
+    "cloud formation": "cloudformation",
 }
 
 

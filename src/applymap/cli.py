@@ -229,7 +229,12 @@ def cmd_rank(args: argparse.Namespace) -> int:
 
 
 def _write_rank_csv(path: str, ranked: list) -> None:
-    """Write ranked posting results to a CSV file for spreadsheets."""
+    """Write ranked posting results to a CSV file for spreadsheets.
+
+    The text rows show the mention depth that ordered equal scores;
+    the CSV used to drop it, so a spreadsheet reader could not tell
+    why two postings at the same score ordered the way they did.
+    """
     # Expand ~ like the posting inputs do, so `--csv ~/reports/r.csv`
     # doesn't create a literal "~" directory.
     out = Path(path).expanduser()
@@ -239,7 +244,7 @@ def _write_rank_csv(path: str, ranked: list) -> None:
         writer = csv.writer(fh)
         writer.writerow(
             ["label", "score", "matched_count", "required_count",
-             "matched_skills", "missing_skills"]
+             "depth", "matched_skills", "missing_skills"]
         )
         for r in ranked:
             writer.writerow([
@@ -247,6 +252,7 @@ def _write_rank_csv(path: str, ranked: list) -> None:
                 r["score"],
                 len(r["matched"]),
                 len(r["required"]),
+                r.get("depth", ""),
                 "; ".join(r["matched"]),
                 "; ".join(r["missing"]),
             ])
