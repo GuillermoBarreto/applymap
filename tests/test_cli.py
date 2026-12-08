@@ -147,6 +147,33 @@ def test_rank_csv_export(tmp_path):
     assert "kubernetes" in rows[1]["missing_skills"]
 
 
+def test_rank_csv_includes_mention_depth(tmp_path):
+    # The text rows show the depth that ordered equal scores; the CSV
+    # used to drop it, so a spreadsheet reader could not tell why two
+    # postings at the same score ordered the way they did.
+    import csv
+
+    profile_path = tmp_path / "profile.yaml"
+    profile_path.write_text(
+        yaml.safe_dump({"name": "Test", "skills": ["python"]}),
+        encoding="utf-8",
+    )
+    shallow = tmp_path / "shallow.txt"
+    shallow.write_text("We need python.", encoding="utf-8")
+    deep = tmp_path / "deep.txt"
+    deep.write_text("Python python python! Python everywhere.",
+                    encoding="utf-8")
+    csv_path = tmp_path / "rank.csv"
+    rc = main(["rank", str(shallow), str(deep), "--profile",
+               str(profile_path), "--csv", str(csv_path)])
+    assert rc == 0
+    with open(csv_path, newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    assert [r["label"] for r in rows] == ["deep", "shallow"]
+    assert rows[0]["depth"] == "4"
+    assert rows[1]["depth"] == "1"
+
+
 def test_rank_csv_creates_parent_dirs(tmp_path):
     profile_path, _ = _write_profile_and_posting(tmp_path)
     good = tmp_path / "good.txt"
