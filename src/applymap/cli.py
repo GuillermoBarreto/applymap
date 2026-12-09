@@ -400,7 +400,11 @@ def _already_tracked(entries: list, posting_path: str, company: str, role: str,
     so a bare-name match against one keeps the old rule — there is no
     content to compare, and the file may live on another machine.
     """
-    company, role = _norm_identity(company), _norm_identity(role)
+    # Compare case- and whitespace-insensitively, but report the
+    # company and role the way the user typed them: the normalized
+    # forms used to leak into the message ("Already tracking acme
+    # corp — backend dev").
+    company_norm, role_norm = _norm_identity(company), _norm_identity(role)
     base = Path(posting_path).name
     for entry in entries:
         # A hand-edited log can hold a non-string posting (a bare
@@ -421,8 +425,8 @@ def _already_tracked(entries: list, posting_path: str, company: str, role: str,
             continue
         if not same_file:
             continue
-        if (_norm_identity(entry.get("company")) == company
-                and _norm_identity(entry.get("role")) == role):
+        if (_norm_identity(entry.get("company")) == company_norm
+                and _norm_identity(entry.get("role")) == role_norm):
             print(
                 f"Already tracking {company or 'this posting'}"
                 f"{' — ' + role if role else ''} "

@@ -478,6 +478,21 @@ def test_track_duplicate_is_skipped(tmp_path, monkeypatch, capsys):
     assert len(entries) == 1
 
 
+def test_track_duplicate_message_keeps_company_casing(tmp_path, monkeypatch, capsys):
+    import json
+    from applymap import cli as cli_mod
+
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", tmp_path / "applications.json")
+    profile_path, posting_path = _write_profile_and_posting(tmp_path)
+    argv = ["track", str(posting_path), "--profile", str(profile_path),
+            "--company", "Acme Corp", "--role", "Backend Dev"]
+    assert main(argv) == 0
+    capsys.readouterr()
+    assert main(argv) == 0
+    out = capsys.readouterr().out
+    assert "Already tracking Acme Corp — Backend Dev" in out
+
+
 def test_analyze_json_output(tmp_path, capsys):
     import json
 
@@ -3227,3 +3242,22 @@ def test_followup_text_blanks_non_string_date(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "{'y': 2026}" not in out
     assert "(logged ?)" in out
+
+
+def test_pyproject_dev_extra_matches_readme():
+    # The README tells contributors `pip install -e ".[dev]"`; the
+    # extra has to exist, or that install silently skips pytest.
+    # Plain text match, not tomllib: CI still runs Python 3.10.
+    import re
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(
+        encoding="utf-8"
+    )
+    section = re.search(
+        r"\[project\.optional-dependencies\](.*?)(?:\n\[|\Z)", text, re.S
+    )
+    assert section is not None, "no [project.optional-dependencies] in pyproject.toml"
+    assert re.search(r"^dev\s*=\s*\[.*pytest", section.group(1), re.S | re.M), (
+        "no dev extra listing pytest in pyproject.toml"
+    )

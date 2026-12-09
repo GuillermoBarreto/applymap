@@ -62,6 +62,12 @@ SKILL_TOKENS = {
     "duckdb", "polars", "storybook", "webpack", "eslint", "hibernate",
     "jpa", "micronaut", "quarkus", "deno", "bun", "argocd", "istio",
     "consul", "vault", "splunk", "new relic", "saml", "ldap", "sso",
+    # Data formats, protocols, and practices postings name constantly
+    # but the vocabulary missed entirely: a posting asking for JSON
+    # APIs or TDD scored on whatever else it happened to mention.
+    "json", "xml", "yaml", "soap", "tdd", "macos",
+    # The .NET stack: a "C# and .NET" posting only ever matched the C#.
+    ".net",
 }
 
 
@@ -161,6 +167,20 @@ SKILL_ALIASES = {
     # Space spelling: "Cloud Formation" in a posting is two words,
     # the token is one.
     "cloud formation": "cloudformation",
+    # .NET spellings: "ASP.NET" is one token, "dotnet" is one token,
+    # and "Dot Net" is two words — all the same stack as ".NET".
+    "asp.net": ".net",
+    "dotnet": ".net",
+    "dot net": ".net",
+    # Space spelling: "Mac OS" is two words for the same platform as
+    # "macOS", and a profile listing it never resolved either.
+    "mac os": "macos",
+    # "MSSQL" is SQL Server: the same skill as "sql", the way
+    # "postgres" is "postgresql".
+    "mssql": "sql",
+    # Bare "CI" ("CI pipelines") is the same practice as "CI/CD": the
+    # token "ci/cd" never splits into "ci" on its own.
+    "ci": "ci/cd",
 }
 
 
