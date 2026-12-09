@@ -478,6 +478,21 @@ def test_track_duplicate_is_skipped(tmp_path, monkeypatch, capsys):
     assert len(entries) == 1
 
 
+def test_track_duplicate_message_keeps_company_casing(tmp_path, monkeypatch, capsys):
+    import json
+    from applymap import cli as cli_mod
+
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", tmp_path / "applications.json")
+    profile_path, posting_path = _write_profile_and_posting(tmp_path)
+    argv = ["track", str(posting_path), "--profile", str(profile_path),
+            "--company", "Acme Corp", "--role", "Backend Dev"]
+    assert main(argv) == 0
+    capsys.readouterr()
+    assert main(argv) == 0
+    out = capsys.readouterr().out
+    assert "Already tracking Acme Corp — Backend Dev" in out
+
+
 def test_analyze_json_output(tmp_path, capsys):
     import json
 
@@ -3227,3 +3242,5 @@ def test_followup_text_blanks_non_string_date(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "{'y': 2026}" not in out
     assert "(logged ?)" in out
+
+
