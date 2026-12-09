@@ -3244,3 +3244,20 @@ def test_followup_text_blanks_non_string_date(tmp_path, monkeypatch, capsys):
     assert "(logged ?)" in out
 
 
+def test_pyproject_dev_extra_matches_readme():
+    # The README tells contributors `pip install -e ".[dev]"`; the
+    # extra has to exist, or that install silently skips pytest.
+    # Plain text match, not tomllib: CI still runs Python 3.10.
+    import re
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(
+        encoding="utf-8"
+    )
+    section = re.search(
+        r"\[project\.optional-dependencies\](.*?)(?:\n\[|\Z)", text, re.S
+    )
+    assert section is not None, "no [project.optional-dependencies] in pyproject.toml"
+    assert re.search(r"^dev\s*=\s*\[.*pytest", section.group(1), re.S | re.M), (
+        "no dev extra listing pytest in pyproject.toml"
+    )

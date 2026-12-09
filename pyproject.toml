@@ -12,6 +12,11 @@ license = { text = "MIT" }
 authors = [{ name = "Guillermo Barreto" }]
 dependencies = ["pyyaml>=6.0"]
 
+# The README tells contributors `pip install -e ".[dev]"`; the extra
+# has to exist, or that install silently skips pytest.
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
 [project.scripts]
 applymap = "applymap.cli:main"
 
