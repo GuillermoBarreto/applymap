@@ -519,6 +519,51 @@ def test_extract_hugging_face_alias():
     assert "huggingface" in found
 
 
+def test_extract_finds_dotnet_and_data_format_tokens():
+    # ".NET" postings only ever matched the C#: the stack itself, the
+    # data formats, and the practices postings name constantly were all
+    # missing from the vocabulary, so those postings scored on the few
+    # generic skills they happened to mention.
+    found = matcher.extract_required_skills(
+        "C# and .NET developer: JSON and XML APIs, YAML configs, SOAP "
+        "services, TDD, CI pipelines, MSSQL Server, macOS experience.")
+    assert found == [
+        ".net", "c#", "ci/cd", "json", "macos", "soap", "sql", "tdd",
+        "xml", "yaml",
+    ]
+
+
+def test_extract_dotnet_alias_spellings():
+    # "ASP.NET" is one token, "dotnet" is one token, and "Dot Net" is
+    # two words — all the same stack as ".NET", on both sides of a match.
+    found = matcher.extract_required_skills(
+        "ASP.NET Core, dotnet services, Dot Net framework.")
+    assert ".net" in found
+    report = matcher.match(["asp.net", "dotnet", "dot net"], found)
+    assert report["matched"] == [".net"]
+
+
+def test_extract_dotnet_ignores_domains():
+    # "example.net" is a domain, not the .NET stack: the dot before
+    # "net" must not sit right after a token character.
+    found = matcher.extract_required_skills(
+        "Apply at https://example.net/careers for details.")
+    assert ".net" not in found
+
+
+def test_extract_mac_os_alias():
+    # "Mac OS" is two words for the same platform as "macOS".
+    found = matcher.extract_required_skills("Mac OS and macOS experience.")
+    assert "macos" in found
+
+
+def test_skill_mentions_counts_dotnet_spellings_once_each():
+    # "ASP.NET" is one mention of .NET, not two ("asp.net" the phrase
+    # and ".net" the token); a second spelling is a second mention.
+    assert matcher.skill_mentions("ASP.NET and .NET", [".net"]) == {".net": 2}
+    assert matcher.skill_mentions("ASP.NET only", [".net"]) == {".net": 1}
+
+
 def test_phrase_pattern_is_cached():
     # Ranking a posting reuses the same phrases for every skill check;
     # the compiled pattern must be built once per phrase, not once per use.
