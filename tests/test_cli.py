@@ -3261,3 +3261,32 @@ def test_pyproject_dev_extra_matches_readme():
     assert re.search(r"^dev\s*=\s*\[.*pytest", section.group(1), re.S | re.M), (
         "no dev extra listing pytest in pyproject.toml"
     )
+
+
+def test_check_profile_reads_the_file_once(tmp_path, monkeypatch, capsys):
+    # check-profile used to load the profile twice (load_profile, then
+    # load_raw_profile for the typo check): if the file changed between
+    # the reads, the warnings could disagree with the profile scored.
+    # It now reads once and normalizes from that single read.
+    from applymap import profile as profile_mod
+
+    profile_path = _write_sparse_profile(
+        tmp_path, name="T", headline="h", skills=["python"],
+        experience=["x"], target_roles=["Backend Dev"],
+    )
+    reads = []
+    real_load_raw = profile_mod.load_raw_profile
+
+    def counting_load_raw(path):
+        reads.append(path)
+        return real_load_raw(path)
+
+    def load_profile_must_not_run(path):
+        raise AssertionError("check-profile must not call load_profile")
+
+    monkeypatch.setattr(profile_mod, "load_raw_profile", counting_load_raw)
+    monkeypatch.setattr(profile_mod, "load_profile", load_profile_must_not_run)
+    rc = main(["check-profile", "--profile", str(profile_path)])
+    assert rc == 0
+    assert len(reads) == 1
+    assert "Profile looks good." in capsys.readouterr().out

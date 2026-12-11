@@ -235,3 +235,20 @@ def test_load_profile_drops_nan_and_boolean_values_from_yaml(tmp_path):
     assert prof["name"] == ""
     assert prof["headline"] == ""
     assert prof["skills"] == ["python"]
+
+
+def test_normalize_splits_and_joined_skills():
+    # Same slip as the comma case (issue #75) in plain English: a bare
+    # "python and java" in a hand-edited profile used to load as one
+    # bogus skill that never matched a posting, so analyze scored 0/100.
+    p = profile_mod.normalize({"skills": ["python and java"]})
+    assert p["skills"] == ["python", "java"]
+    # Case and extra spaces don't matter; a skill containing "and"
+    # without spaces around it ("android") survives whole.
+    p = profile_mod.normalize({"skills": ["Python  AND  Java", "android"]})
+    assert p["skills"] == ["python", "java", "android"]
+    # And the split skills actually match now: this scored 0 before.
+    from applymap import matcher
+
+    p = profile_mod.normalize({"skills": ["python and java"]})
+    assert matcher.match(p["skills"], ["python", "java"])["score"] == 100

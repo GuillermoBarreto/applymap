@@ -1106,12 +1106,17 @@ def cmd_check_profile(args: argparse.Namespace) -> int:
     Exits 1 when anything is missing so it can gate scripts; exits 0
     with "Profile looks good." when the profile is complete.
     """
-    prof = profile_mod.load_profile(args.profile)
+    # One read, normalized from it: the profile used to be loaded twice
+    # (load_profile, then load_raw_profile for the typo check), so a
+    # file that changed between the reads could warn about fields the
+    # scored profile never had.
+    raw = profile_mod.load_raw_profile(args.profile)
+    prof = profile_mod.normalize(raw)
     warnings = []
     # A typo'd top-level key (skils, targt_roles) used to load fine and
     # only surface as a vague "no skills listed" warning; point at it
     # directly, with the likely intended spelling when one is obvious.
-    for key in profile_mod.unknown_fields(profile_mod.load_raw_profile(args.profile)):
+    for key in profile_mod.unknown_fields(raw):
         close = difflib.get_close_matches(
             key, sorted(profile_mod.KNOWN_FIELDS), n=1, cutoff=0.6
         )
