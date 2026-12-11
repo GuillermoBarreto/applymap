@@ -133,7 +133,9 @@ def _skill_parts(value) -> List[str]:
     the same way. A plus next to another plus is not a separator, so
     "c++" survives (same guard as the matcher's compound split), and a
     slash only splits when the whole entry is not already one skill —
-    "ci/cd" stays whole, "python/java" names two.
+    "ci/cd" stays whole, "python/java" names two. The plain-English
+    form ("python and java") splits the same way; "android" has no
+    spaces around the "and", so it survives whole.
     """
     if not isinstance(value, str):
         return [str(value).strip().lower()]
@@ -147,11 +149,12 @@ def _skill_parts(value) -> List[str]:
         else:
             pieces = [chunk]
         for piece in pieces:
-            parts.extend(
-                part.strip()
-                for part in re.split(r"(?<!\+)\+(?!\+)", piece)
-                if part.strip()
-            )
+            for sub in re.split(r"\s+and\s+", piece):
+                parts.extend(
+                    part.strip()
+                    for part in re.split(r"(?<!\+)\+(?!\+)", sub)
+                    if part.strip()
+                )
     return parts
 
 
