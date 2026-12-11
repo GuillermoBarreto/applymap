@@ -425,11 +425,18 @@ def skill_mentions(posting: str, required: List[str]) -> Dict[str, int]:
     # Raw token list (not the deduped set from tokenize): duplicates matter
     # for counting. Spans ride along so a component skill (see
     # _COMPONENT_ABSORBED_BY) only counts occurrences outside the longer
-    # skill names that absorb it.
-    token_hits = [
+    # skill names that absorb it. One finditer pass over the original
+    # posting yields both the lowered tokens and the case-preserving
+    # tokens the gated "go"/"rest" check needs below: the old code ran a
+    # second findall over the original text for the raw tokens, and a
+    # casefold-expanding character (e.g. "İ" → "i̇") makes the lowered
+    # text longer, so the two lists could disagree in length and zip()
+    # paired raw tokens with the wrong spans.
+    raw_hits = [
         (m.group(0).rstrip("."), m.span())
-        for m in re.finditer(r"[a-z0-9][a-z0-9+#./\-]*", lowered)
+        for m in re.finditer(r"[a-zA-Z0-9][a-zA-Z0-9+#./\-]*", posting)
     ]
+    token_hits = [(t.lower(), span) for t, span in raw_hits]
     tokens = [t for t, _ in token_hits]
     token_spans = [span for _, span in token_hits]
     # Same compound-token rule as extract_required_skills: the parts of
@@ -454,10 +461,9 @@ def skill_mentions(posting: str, required: List[str]) -> Dict[str, int]:
     token_spans += [span for _, span in versioned]
     # Case-preserving tokens, for the gated skills above: the lowered
     # tokens can't tell "Go" the language from "go" the English word.
-    raw_tokens = [
-        t.rstrip(".")
-        for t in re.findall(r"[a-zA-Z0-9][a-zA-Z0-9+#./\-]*", posting)
-    ]
+    # They come from the same finditer pass as the spans, so the two
+    # lists always line up.
+    raw_tokens = [t for t, _ in raw_hits]
     # All surface forms that resolve to each canonical skill.
     forms: Dict[str, List[str]] = {}
     for form in sorted(SKILL_TOKENS | set(SKILL_ALIASES)):

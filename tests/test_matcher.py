@@ -813,3 +813,16 @@ def test_skill_mentions_counts_plus_joined_skills():
     assert mentions["java"] == 1
     mentions = matcher.skill_mentions("C++ and C++ again.", ["c++"])
     assert mentions["c++"] == 2
+
+
+def test_skill_mentions_counts_go_and_rest_after_casefold_expanding_character():
+    # "İ" (U+0130, Turkish dotted capital I) lowercases to two
+    # characters ("i̇"), so the lowered text is longer than the original
+    # and the old code's separate lowercased/raw token lists disagreed
+    # in length: zip() paired "Go" with the "Golang" span, and the merge
+    # step then counted "Golang Go" as one mention of go, not two.
+    assert matcher.skill_mentions("İ Golang Go", ["go"]) == {"go": 2}
+    assert matcher.skill_mentions("İ RESTful REST", ["rest"]) == {"rest": 2}
+    # The plain-English words still do not count, even after İ.
+    mentions = matcher.skill_mentions("İ we go the extra mile. Go!", ["go"])
+    assert mentions["go"] == 1
