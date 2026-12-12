@@ -80,6 +80,11 @@ def _retry_delay_seconds(exc: urllib.error.HTTPError) -> float:
 
 def chat(system: str, user: str, *, max_tokens: int = 800) -> str:
     """Send one chat-completion request and return the assistant text."""
+    if max_tokens < 1:
+        # A 0 or negative limit goes straight to the API, which rejects
+        # it with a confusing provider error. Fail fast, before the key
+        # check, so the problem reads as a bad argument, not bad setup.
+        raise ValueError("max_tokens must be at least 1")
     cfg = _config()
     if cfg is None:
         raise RuntimeError(

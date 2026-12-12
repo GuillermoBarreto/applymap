@@ -442,3 +442,27 @@ def test_chat_does_not_retry_401(monkeypatch):
         else:
             raise AssertionError("expected RuntimeError")
     assert fake.call_count == 1
+
+
+def test_chat_rejects_max_tokens_below_one_before_key_check(monkeypatch):
+    """A 0 or negative max_tokens used to sail through to the API, which
+    rejects it with a confusing provider error. Fail fast instead — and
+    before the key check, so no key is needed to learn the argument is bad."""
+    import pytest
+
+    monkeypatch.delenv("APPLYMAP_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="max_tokens"):
+        llm.chat("system", "user", max_tokens=0)
+    with pytest.raises(ValueError, match="max_tokens"):
+        llm.chat("system", "user", max_tokens=-5)
+
+
+def test_chat_sends_max_tokens(monkeypatch):
+    monkeypatch.setenv("APPLYMAP_API_KEY", "test-key")
+    with mock.patch(
+        "urllib.request.urlopen", return_value=_FakeResponse(_api_body("ok"))
+    ) as fake:
+        assert llm.chat("be helpful", "hi", max_tokens=1) == "ok"
+    sent = json.loads(fake.call_args[0][0].data.decode("utf-8"))
+    assert sent["max_tokens"] == 1
+
