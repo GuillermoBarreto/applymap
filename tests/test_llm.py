@@ -442,3 +442,70 @@ def test_chat_does_not_retry_401(monkeypatch):
         else:
             raise AssertionError("expected RuntimeError")
     assert fake.call_count == 1
+
+
+def test_chat_rejects_max_tokens_below_one_before_key_check(monkeypatch):
+    """A 0 or negative max_tokens used to sail through to the API, which
+    rejects it with a confusing provider error. Fail fast instead — and
+    before the key check, so no key is needed to learn the argument is bad."""
+    import pytest
+
+    monkeypatch.delenv("APPLYMAP_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="max_tokens"):
+        llm.chat("system", "user", max_tokens=0)
+    with pytest.raises(ValueError, match="max_tokens"):
+        llm.chat("system", "user", max_tokens=-5)
+
+
+def test_chat_sends_max_tokens(monkeypatch):
+    monkeypatch.setenv("APPLYMAP_API_KEY", "test-key")
+    with mock.patch(
+        "urllib.request.urlopen", return_value=_FakeResponse(_api_body("ok"))
+    ) as fake:
+        assert llm.chat("be helpful", "hi", max_tokens=1) == "ok"
+    sent = json.loads(fake.call_args[0][0].data.decode("utf-8"))
+    assert sent["max_tokens"] == 1
+
+
+def test_draft_cover_letter_truncates_posting_at_word_boundary(monkeypatch):
+    """A posting whose 4000-char mark falls mid-word used to reach the
+    model cut in half ("...senior develop"); the prompt now ends at the
+    last whole word."""
+    monkeypatch.setenv("APPLYMAP_API_KEY", "test-key")
+    captured = {}
+
+    def fake_chat(system, user, **kwargs):
+        captured["user"] = user
+        return "letter"
+
+    monkeypatch.setattr(llm, "chat", fake_chat)
+    profile = {"name": "Sam", "headline": "student", "skills": ["python"], "experience": []}
+    # 571 runs of "python " are 3997 chars; "developer" starts at 3997,
+    # so the 4000-char mark lands inside it and the cut must fall back
+    # to the space before it.
+    posting = "python " * 571 + "developer and more"
+    assert len(posting) > 4000
+    llm.draft_cover_letter(profile, posting, "Acme", "Dev")
+    sent_posting = captured["user"].split("Job posting for Dev at Acme:\n", 1)[1]
+    assert sent_posting.endswith("python")
+    assert "develop" not in sent_posting
+    assert len(sent_posting) < 4000
+    # A short posting still reaches the model whole.
+    llm.draft_cover_letter(profile, "python job", "Acme", "Dev")
+    assert captured["user"].endswith("python job")
+
+
+def test_draft_cover_letter_truncation_falls_back_to_hard_cut(monkeypatch):
+    """One 5000-char word has no boundary to cut at: the hard cut stands."""
+    monkeypatch.setenv("APPLYMAP_API_KEY", "test-key")
+    captured = {}
+
+    def fake_chat(system, user, **kwargs):
+        captured["user"] = user
+        return "letter"
+
+    monkeypatch.setattr(llm, "chat", fake_chat)
+    profile = {"name": "Sam", "headline": "student", "skills": ["python"], "experience": []}
+    llm.draft_cover_letter(profile, "x" * 5000, "Acme", "Dev")
+    sent_posting = captured["user"].split("Job posting for Dev at Acme:\n", 1)[1]
+    assert sent_posting == "x" * 4000
