@@ -466,3 +466,46 @@ def test_chat_sends_max_tokens(monkeypatch):
     sent = json.loads(fake.call_args[0][0].data.decode("utf-8"))
     assert sent["max_tokens"] == 1
 
+
+def test_draft_cover_letter_truncates_posting_at_word_boundary(monkeypatch):
+    """A posting whose 4000-char mark falls mid-word used to reach the
+    model cut in half ("...senior develop"); the prompt now ends at the
+    last whole word."""
+    monkeypatch.setenv("APPLYMAP_API_KEY", "test-key")
+    captured = {}
+
+    def fake_chat(system, user, **kwargs):
+        captured["user"] = user
+        return "letter"
+
+    monkeypatch.setattr(llm, "chat", fake_chat)
+    profile = {"name": "Sam", "headline": "student", "skills": ["python"], "experience": []}
+    # 571 runs of "python " are 3997 chars; "developer" starts at 3997,
+    # so the 4000-char mark lands inside it and the cut must fall back
+    # to the space before it.
+    posting = "python " * 571 + "developer and more"
+    assert len(posting) > 4000
+    llm.draft_cover_letter(profile, posting, "Acme", "Dev")
+    sent_posting = captured["user"].split("Job posting for Dev at Acme:\n", 1)[1]
+    assert sent_posting.endswith("python")
+    assert "develop" not in sent_posting
+    assert len(sent_posting) < 4000
+    # A short posting still reaches the model whole.
+    llm.draft_cover_letter(profile, "python job", "Acme", "Dev")
+    assert captured["user"].endswith("python job")
+
+
+def test_draft_cover_letter_truncation_falls_back_to_hard_cut(monkeypatch):
+    """One 5000-char word has no boundary to cut at: the hard cut stands."""
+    monkeypatch.setenv("APPLYMAP_API_KEY", "test-key")
+    captured = {}
+
+    def fake_chat(system, user, **kwargs):
+        captured["user"] = user
+        return "letter"
+
+    monkeypatch.setattr(llm, "chat", fake_chat)
+    profile = {"name": "Sam", "headline": "student", "skills": ["python"], "experience": []}
+    llm.draft_cover_letter(profile, "x" * 5000, "Acme", "Dev")
+    sent_posting = captured["user"].split("Job posting for Dev at Acme:\n", 1)[1]
+    assert sent_posting == "x" * 4000

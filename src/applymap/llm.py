@@ -177,6 +177,23 @@ def chat(system: str, user: str, *, max_tokens: int = 800) -> str:
         raise RuntimeError(f"Unexpected API response shape: {body!r:.500}") from exc
 
 
+def _truncate_at_word_boundary(text: str, limit: int = 4000) -> str:
+    """Cut a long posting at the last word boundary within the limit.
+
+    A hard slice can end mid-word, so the prompt sent to the model
+    trails off with half a token. Cutting at the last whitespace keeps
+    the text readable. Falls back to the hard cut when the first
+    `limit` characters hold no whitespace at all (one very long word).
+    """
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    boundary = max(cut.rfind(" "), cut.rfind("\n"), cut.rfind("\t"))
+    if boundary <= 0:
+        return cut
+    return cut[:boundary]
+
+
 def draft_cover_letter(profile: Dict[str, Any], posting: str, company: str, role: str) -> str:
     """Draft a tailored cover letter. Never invents experience: it only
     works from the profile facts and flags gaps instead of fabricating."""
@@ -194,7 +211,7 @@ def draft_cover_letter(profile: Dict[str, Any], posting: str, company: str, role
         f"Candidate: {profile.get('name', '')} — {profile.get('headline', '')}\n"
         f"Skills: {skills}\n"
         f"Experience:\n{experience}\n\n"
-        f"Job posting for {role} at {company}:\n{posting[:4000]}"
+        f"Job posting for {role} at {company}:\n{_truncate_at_word_boundary(posting)}"
     )
     return chat(system, user)
 
