@@ -509,3 +509,19 @@ def test_draft_cover_letter_truncation_falls_back_to_hard_cut(monkeypatch):
     llm.draft_cover_letter(profile, "x" * 5000, "Acme", "Dev")
     sent_posting = captured["user"].split("Job posting for Dev at Acme:\n", 1)[1]
     assert sent_posting == "x" * 4000
+
+
+def test_chat_rejects_base_url_without_http_scheme(monkeypatch):
+    # APPLYMAP_API_BASE=api.openai.com/v1 (no scheme, an easy paste slip)
+    # used to escape as a raw ValueError: unknown url type. A file://
+    # base was worse: urlopen happily tried to open a local path with
+    # the API key in the headers. Both are config errors, so say so.
+    import pytest
+
+    monkeypatch.setenv("APPLYMAP_API_KEY", "test-key")
+    for bad in ("api.openai.com/v1", "file:///tmp", "https:///v1"):
+        monkeypatch.setenv("APPLYMAP_API_BASE", bad)
+        with mock.patch("urllib.request.urlopen") as fake:
+            with pytest.raises(RuntimeError, match="APPLYMAP_API_BASE"):
+                llm.chat("system", "user")
+        fake.assert_not_called()
