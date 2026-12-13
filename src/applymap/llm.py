@@ -12,6 +12,7 @@ import math
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -89,6 +90,16 @@ def chat(system: str, user: str, *, max_tokens: int = 800) -> str:
     if cfg is None:
         raise RuntimeError(
             "APPLYMAP_API_KEY is not set. Export it to enable AI features."
+        )
+    # A base URL pasted without its scheme (api.openai.com/v1) used to
+    # escape as a raw ValueError from urllib, and a file:// base made
+    # urlopen try a local path with the key in the headers. Only an
+    # http(s) endpoint with a host is an API base.
+    parsed_base = urllib.parse.urlparse(cfg["base_url"])
+    if parsed_base.scheme not in ("http", "https") or not parsed_base.netloc:
+        raise RuntimeError(
+            "APPLYMAP_API_BASE must be an http(s) URL like "
+            f"https://api.openai.com/v1, got {cfg['base_url']!r}."
         )
     payload = {
         "model": cfg["model"],
