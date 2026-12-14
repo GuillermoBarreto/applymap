@@ -1058,12 +1058,24 @@ def cmd_cover_letter(args: argparse.Namespace) -> int:
     return 0
 
 
+def _parse_int(value: str) -> int:
+    """int() for command-line values, minus Python's literal syntax.
+
+    int("1_0") is 10 and int() also accepts non-ASCII digits, so
+    --min-score 1_0 used to parse as 10 instead of reading as the
+    typo it almost certainly is. Only an optional sign and plain
+    ASCII digits count here.
+    """
+    text = value.strip()
+    digits = text[1:] if text[:1] in ("+", "-") else text
+    if not digits or not digits.isascii() or not digits.isdigit():
+        raise argparse.ArgumentTypeError(f"{value!r} is not an integer")
+    return int(text)
+
+
 def _score_type(value: str) -> int:
     """argparse type for 0-100 score thresholds like --min-score."""
-    try:
-        score = int(value)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"{value!r} is not an integer")
+    score = _parse_int(value)
     if not 0 <= score <= 100:
         raise argparse.ArgumentTypeError(f"{value!r} is not between 0 and 100")
     return score
@@ -1071,10 +1083,7 @@ def _score_type(value: str) -> int:
 
 def _limit_type(value: str) -> int:
     """argparse type for --limit: a positive integer."""
-    try:
-        limit = int(value)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"{value!r} is not an integer")
+    limit = _parse_int(value)
     if limit < 1:
         raise argparse.ArgumentTypeError(
             f"{value!r} is not positive; --limit needs 1 or more"
@@ -1089,10 +1098,7 @@ def _days_type(value: str) -> int:
     rejected up front with a friendly error instead of silently
     matching everything.
     """
-    try:
-        days = int(value)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"{value!r} is not an integer")
+    days = _parse_int(value)
     if days < 0:
         raise argparse.ArgumentTypeError(
             f"{value!r} is negative; --days needs 0 or more"

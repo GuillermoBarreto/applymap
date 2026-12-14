@@ -3290,3 +3290,20 @@ def test_check_profile_reads_the_file_once(tmp_path, monkeypatch, capsys):
     assert rc == 0
     assert len(reads) == 1
     assert "Profile looks good." in capsys.readouterr().out
+
+
+def test_numeric_flags_reject_underscore_digits(capsys):
+    # int("1_0") is 10 in Python, so --min-score 1_0 used to be
+    # accepted as 10 instead of the typo it almost certainly is.
+    import pytest
+
+    for argv in (
+        ["rank", "posting.txt", "--min-score", "1_0"],
+        ["rank", "posting.txt", "--limit", "1_0"],
+        ["followup", "--days", "3_0"],
+    ):
+        with pytest.raises(SystemExit) as excinfo:
+            main(argv)
+        assert excinfo.value.code == 2
+    assert "is not an integer" in capsys.readouterr().err
+
