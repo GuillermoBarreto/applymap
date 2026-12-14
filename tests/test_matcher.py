@@ -826,3 +826,16 @@ def test_skill_mentions_counts_go_and_rest_after_casefold_expanding_character():
     # The plain-English words still do not count, even after İ.
     mentions = matcher.skill_mentions("İ we go the extra mile. Go!", ["go"])
     assert mentions["go"] == 1
+
+
+def test_versioned_required_skill_matches_bare_profile_skill():
+    # The profile side already expands version suffixes ("python3" in
+    # the profile matches "python" required, issue #68); the required
+    # side never did, so this scored 0 and reported python3 missing.
+    report = matcher.match(["python", "vue"], ["python3", "vue3"])
+    assert report["score"] == 100
+    assert report["matched"] == ["python", "vue"]
+    assert report["missing"] == []
+    # Mentions agree: a versioned requirement counts bare mentions too.
+    mentions = matcher.skill_mentions("Python and Python3", ["python3"])
+    assert mentions == {"python3": 2}
