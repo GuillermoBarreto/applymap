@@ -470,7 +470,10 @@ def skill_mentions(posting: str, required: List[str]) -> Dict[str, int]:
         forms.setdefault(canonicalize(form), []).append(form)
     mentions = {}
     for skill in required:
-        canon = canonicalize(skill)
+        # match_key, not canonicalize: a versioned requirement
+        # ("python3") counts bare mentions too, the way match()
+        # treats it as the same skill.
+        canon = match_key(skill)
         # Occurrence spans (start, end) in the lowered posting, one per
         # mention. A single mention can match several surface forms of
         # the same skill — "docker-compose" is both the token
@@ -559,7 +562,10 @@ def match(profile_skills: List[str], required: List[str]) -> Dict[str, object]:
     # side never did, so match(["python3"], ["python"]) scored 0/100.
     have |= {base for s in profile_skills
              if (base := _version_base(canonicalize(s))) is not None}
-    req = list(dict.fromkeys(canonicalize(s) for s in required))  # de-duplicate, keep order
+    # match_key, not canonicalize: a versioned requirement ("python3")
+    # is the bare skill, the same expansion the profile side gets
+    # above — otherwise match(["python"], ["python3"]) scored 0.
+    req = list(dict.fromkeys(match_key(s) for s in required))  # de-duplicate, keep order
     matched = [s for s in req if s in have]
     missing = [s for s in req if s not in have]
     no_requirements = not req
