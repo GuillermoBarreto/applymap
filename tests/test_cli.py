@@ -3307,3 +3307,18 @@ def test_numeric_flags_reject_underscore_digits(capsys):
         assert excinfo.value.code == 2
     assert "is not an integer" in capsys.readouterr().err
 
+
+def test_unique_labels_skip_a_literal_suffixed_stem():
+    # A posting actually named "a (2).txt" used to collide with the
+    # "(2)" suffix given to the second a.txt, so two ranking rows
+    # carried the same label.
+    from applymap import cli as cli_mod
+
+    labeled = cli_mod._unique_labels(
+        [("a.txt", "x"), ("other/a.txt", "y"), ("a (2).txt", "z")]
+    )
+    assert [label for label, _ in labeled] == ["a", "a (2)", "a (2) (2)"]
+    labeled = cli_mod._unique_labels(
+        [("a (2).txt", "z"), ("a.txt", "x"), ("other/a.txt", "y")]
+    )
+    assert [label for label, _ in labeled] == ["a (2)", "a", "a (3)"]

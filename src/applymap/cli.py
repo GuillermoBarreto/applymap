@@ -163,11 +163,20 @@ def _unique_labels(postings: list) -> list:
     with (2), (3), ... so every ranking row maps back to its file.
     """
     seen: dict = {}
+    used: set = set()
     labeled = []
     for path, text in postings:
         stem = Path(path).stem
         seen[stem] = seen.get(stem, 0) + 1
         label = stem if seen[stem] == 1 else f"{stem} ({seen[stem]})"
+        # A posting literally named "a (2).txt" can already hold the
+        # suffixed label (or be handed it later): keep bumping the
+        # suffix until the label is actually unused.
+        suffix = seen[stem]
+        while label in used:
+            suffix += 1
+            label = f"{stem} ({suffix})"
+        used.add(label)
         labeled.append((label, text))
     return labeled
 
