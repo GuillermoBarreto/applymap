@@ -252,3 +252,13 @@ def test_normalize_splits_and_joined_skills():
 
     p = profile_mod.normalize({"skills": ["python and java"]})
     assert matcher.match(p["skills"], ["python", "java"])["score"] == 100
+
+
+def test_load_profile_rejects_non_utf8_with_friendly_error(tmp_path):
+    # A profile saved in a legacy encoding used to escape as a raw
+    # UnicodeDecodeError traceback; _read_posting already turns the
+    # same problem into a friendly message for posting files.
+    path = tmp_path / "profile.yaml"
+    path.write_bytes(b"name: Ren\xe9e\nskills: [python]\n")
+    with pytest.raises(RuntimeError, match="not valid UTF-8"):
+        profile_mod.load_profile(path)

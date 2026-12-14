@@ -83,6 +83,14 @@ def _read_profile_yaml(path: str | Path | None = None) -> Dict[str, Any]:
             f"Profile at {resolved} is not valid YAML: {exc}. "
             "Fix the syntax (quoting, indentation, brackets), then try again."
         ) from exc
+    except UnicodeDecodeError as exc:
+        # A profile saved in a legacy encoding used to escape as a raw
+        # traceback; posting files already get the friendly version of
+        # this error (see cli._read_posting).
+        raise RuntimeError(
+            f"Profile at {resolved} is not valid UTF-8 text. "
+            "Save it as plain UTF-8 text and try again."
+        ) from exc
     if not isinstance(data, dict):
         raise RuntimeError(
             f"Profile at {resolved} must be a YAML mapping of profile fields, "
