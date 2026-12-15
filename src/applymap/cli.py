@@ -462,6 +462,14 @@ def _load_applications() -> list:
             f"Applications log at {TRACKING_PATH} is not valid JSON. "
             "Fix or remove the file, then try again."
         )
+    except UnicodeDecodeError:
+        # A log saved in some other encoding (latin-1 from a hand edit,
+        # say) is not an OSError or a JSON error, so it used to escape
+        # as a traceback. Same friendly shape as the profile loader.
+        raise RuntimeError(
+            f"Applications log at {TRACKING_PATH} is not valid UTF-8. "
+            "Fix or remove the file, then try again."
+        )
     except OSError as exc:
         # A directory (or unreadable path) at the log location used to
         # surface as a raw "[Errno 21] Is a directory" message; name the
