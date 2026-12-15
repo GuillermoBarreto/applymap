@@ -350,6 +350,20 @@ def test_applications_corrupted_log_is_friendly_error(tmp_path, monkeypatch, cap
     assert "not valid JSON" in capsys.readouterr().err
 
 
+def test_applications_non_utf8_log_is_friendly_error(tmp_path, monkeypatch, capsys):
+    # A log saved in latin-1 (hand-edited on Windows, say) used to escape
+    # as a raw UnicodeDecodeError traceback; the corrupt-JSON and profile
+    # paths already turn that into a friendly message.
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_bytes(b'[{"company": "caf\xe9", "role": "Backend Dev"}]')
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    rc = main(["applications"])
+    assert rc == 1
+    assert "not valid UTF-8" in capsys.readouterr().err
+
+
 def test_applications_non_list_log_is_friendly_error(tmp_path, monkeypatch, capsys):
     from applymap import cli as cli_mod
 
