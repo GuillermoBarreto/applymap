@@ -839,3 +839,36 @@ def test_versioned_required_skill_matches_bare_profile_skill():
     # Mentions agree: a versioned requirement counts bare mentions too.
     mentions = matcher.skill_mentions("Python and Python3", ["python3"])
     assert mentions == {"python3": 2}
+
+
+def test_multiword_skills_survive_wrapped_whitespace():
+    # Postings wrap lines mid-phrase and paste with tabs / double
+    # spaces / non-breaking spaces: "Spring\nBoot" used to report only
+    # "spring", and "machine  learning" reported nothing at all.
+    posting = "Spring\nBoot, machine  learning, GitHub\tactions, power\u00a0bi."
+    found = matcher.extract_required_skills(posting)
+    assert "spring boot" in found
+    assert "machine learning" in found
+    assert "github actions" in found
+    assert "power bi" in found
+    mentions = matcher.skill_mentions(posting, ["spring boot", "machine learning"])
+    assert mentions == {"spring boot": 1, "machine learning": 1}
+    # Same slip on the profile side: extra spaces inside the name.
+    assert matcher.match(["spring  boot"], ["spring boot"])["score"] == 100
+
+
+def test_underscore_spellings_of_multiword_skills_match():
+    # "machine_learning" is how the skill shows up in tags and
+    # filenames; it used to report nothing (the tokenizer splits on
+    # the underscore and no phrase ever saw the two words together).
+    posting = "machine_learning, spring_boot, github_actions, power_bi"
+    found = matcher.extract_required_skills(posting)
+    assert "machine learning" in found
+    assert "spring boot" in found
+    assert "github actions" in found
+    assert "power bi" in found
+    mentions = matcher.skill_mentions(posting, ["machine learning", "spring boot"])
+    assert mentions == {"machine learning": 1, "spring boot": 1}
+    # Profile side too.
+    assert matcher.match(["machine_learning"], ["machine learning"])["score"] == 100
+    assert matcher.match(["scikit_learn"], ["scikit-learn"])["score"] == 100

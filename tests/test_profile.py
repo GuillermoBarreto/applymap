@@ -262,3 +262,17 @@ def test_load_profile_rejects_non_utf8_with_friendly_error(tmp_path):
     path.write_bytes(b"name: Ren\xe9e\nskills: [python]\n")
     with pytest.raises(RuntimeError, match="not valid UTF-8"):
         profile_mod.load_profile(path)
+
+
+def test_normalize_keeps_ci_cd_whole_next_to_other_separators():
+    # "ci/cd" only survived as a lone entry: combined with "and" or
+    # "+" the slash split ran first and shredded it into "ci" + "cd",
+    # so the profile scored as missing ci/cd. "&" and "|" lists
+    # ("Python & Java") never split at all.
+    p = profile_mod.normalize(
+        {"skills": ["python and ci/cd", "docker + ci/cd", "go & rust", "java|kotlin"]}
+    )
+    assert p["skills"] == ["python", "ci/cd", "docker", "go", "rust", "java", "kotlin"]
+    from applymap import matcher
+
+    assert matcher.match(p["skills"], ["ci/cd", "python"])["score"] == 100
