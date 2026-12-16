@@ -191,7 +191,10 @@ def canonicalize(skill: str) -> str:
         # die deep inside .strip() with an AttributeError that blamed
         # nothing. Fail at the boundary with the actual problem instead.
         raise TypeError(f"skill must be a string, got {type(skill).__name__}")
-    key = skill.strip().lower()
+    # Collapse runs of whitespace (a profile listing "spring  boot" or
+    # a name pasted with a tab), so those spellings resolve like the
+    # plain one.
+    key = " ".join(skill.strip().lower().split())
     return SKILL_ALIASES.get(key, key)
 
 
@@ -278,8 +281,13 @@ def _phrase_pattern(phrase: str) -> "re.Pattern":
     Cached: ranking a posting reuses the same phrases for every skill
     check, and recompiling ~200 patterns per posting added up.
     """
+    # The space inside a multi-word phrase is any run of whitespace:
+    # postings wrap lines mid-phrase ("Spring\nBoot") and paste with
+    # tabs, double spaces, or non-breaking spaces, and the literal
+    # single space missed every one of those.
+    body = re.escape(phrase).replace(r"\ ", r"\s+")
     return re.compile(
-        rf"(?<!{_TOKEN_CHAR}){re.escape(phrase)}(?![a-z0-9+#/-]|\.+{_TOKEN_CHAR})"
+        rf"(?<!{_TOKEN_CHAR}){body}(?![a-z0-9+#/-]|\.+{_TOKEN_CHAR})"
     )
 
 

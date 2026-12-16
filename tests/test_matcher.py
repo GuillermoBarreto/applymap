@@ -839,3 +839,20 @@ def test_versioned_required_skill_matches_bare_profile_skill():
     # Mentions agree: a versioned requirement counts bare mentions too.
     mentions = matcher.skill_mentions("Python and Python3", ["python3"])
     assert mentions == {"python3": 2}
+
+
+def test_multiword_skills_survive_wrapped_whitespace():
+    # Postings wrap lines mid-phrase and paste with tabs / double
+    # spaces / non-breaking spaces: "Spring\nBoot" used to report only
+    # "spring", and "machine  learning" reported nothing at all.
+    posting = "Spring\nBoot, machine  learning, GitHub\tactions, power\u00a0bi."
+    found = matcher.extract_required_skills(posting)
+    assert "spring boot" in found
+    assert "machine learning" in found
+    assert "github actions" in found
+    assert "power bi" in found
+    mentions = matcher.skill_mentions(posting, ["spring boot", "machine learning"])
+    assert mentions == {"spring boot": 1, "machine learning": 1}
+    # Same slip on the profile side: extra spaces inside the name.
+    assert matcher.match(["spring  boot"], ["spring boot"])["score"] == 100
+
