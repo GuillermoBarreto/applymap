@@ -143,7 +143,9 @@ def _skill_parts(value) -> List[str]:
     slash only splits when the whole entry is not already one skill —
     "ci/cd" stays whole, "python/java" names two. The plain-English
     form ("python and java") splits the same way; "android" has no
-    spaces around the "and", so it survives whole.
+    spaces around the "and", so it survives whole. "&" and "|" lists
+    split too, and a known slash skill ("ci/cd") stays whole even
+    next to another separator ("python and ci/cd").
     """
     if not isinstance(value, str):
         return [str(value).strip().lower()]
@@ -152,17 +154,19 @@ def _skill_parts(value) -> List[str]:
         chunk = chunk.strip().lower()
         if not chunk:
             continue
-        if "/" in chunk and matcher.match_key(chunk) not in matcher.SKILL_TOKENS:
-            pieces = [piece.strip() for piece in chunk.split("/")]
-        else:
-            pieces = [chunk]
-        for piece in pieces:
-            for sub in re.split(r"\s+and\s+", piece):
-                parts.extend(
-                    part.strip()
-                    for part in re.split(r"(?<!\+)\+(?!\+)", sub)
-                    if part.strip()
-                )
+        # Split the word separators before the slash check: "python
+        # and ci/cd" used to hit the slash split first and shred the
+        # known skill "ci/cd" into "ci" + "cd". "&" and "|" lists
+        # ("python & java", "java|kotlin") name several skills too.
+        for piece in re.split(r"\s+and\s+|\s*[&|]\s*", chunk):
+            for sub in re.split(r"(?<!\+)\+(?!\+)", piece):
+                sub = sub.strip()
+                if not sub:
+                    continue
+                if "/" in sub and matcher.match_key(sub) not in matcher.SKILL_TOKENS:
+                    parts.extend(p.strip() for p in sub.split("/") if p.strip())
+                else:
+                    parts.append(sub)
     return parts
 
 
