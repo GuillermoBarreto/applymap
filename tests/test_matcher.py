@@ -856,3 +856,19 @@ def test_multiword_skills_survive_wrapped_whitespace():
     # Same slip on the profile side: extra spaces inside the name.
     assert matcher.match(["spring  boot"], ["spring boot"])["score"] == 100
 
+
+def test_underscore_spellings_of_multiword_skills_match():
+    # "machine_learning" is how the skill shows up in tags and
+    # filenames; it used to report nothing (the tokenizer splits on
+    # the underscore and no phrase ever saw the two words together).
+    posting = "machine_learning, spring_boot, github_actions, power_bi"
+    found = matcher.extract_required_skills(posting)
+    assert "machine learning" in found
+    assert "spring boot" in found
+    assert "github actions" in found
+    assert "power bi" in found
+    mentions = matcher.skill_mentions(posting, ["machine learning", "spring boot"])
+    assert mentions == {"machine learning": 1, "spring boot": 1}
+    # Profile side too.
+    assert matcher.match(["machine_learning"], ["machine learning"])["score"] == 100
+    assert matcher.match(["scikit_learn"], ["scikit-learn"])["score"] == 100

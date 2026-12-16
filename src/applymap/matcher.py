@@ -192,9 +192,10 @@ def canonicalize(skill: str) -> str:
         # nothing. Fail at the boundary with the actual problem instead.
         raise TypeError(f"skill must be a string, got {type(skill).__name__}")
     # Collapse runs of whitespace (a profile listing "spring  boot" or
-    # a name pasted with a tab), so those spellings resolve like the
-    # plain one.
-    key = " ".join(skill.strip().lower().split())
+    # a name pasted with a tab) and read underscores as the spaces
+    # they stand in for ("machine_learning" is "machine learning"),
+    # so those spellings resolve like the plain one.
+    key = " ".join(skill.strip().lower().replace("_", " ").split())
     return SKILL_ALIASES.get(key, key)
 
 
@@ -375,12 +376,13 @@ def extract_required_skills(posting: str) -> List[str]:
     # Version-suffixed spellings ("Python3", "C++17") name the same skill
     # as the bare token, so they match too.
     tokens |= {base for t in tokens if (base := _version_base(t)) is not None}
-    # Hyphens join the words of a multi-word skill ("spring-boot",
-    # "power-bi") the same way: phrase matching reads hyphens as
-    # spaces, so those spellings match "spring boot" and "power bi".
-    # The swap is length-preserving, so the absorbed-component spans
-    # below still line up with the original text.
-    phrase_text = lowered.replace("-", " ")
+    # Hyphens and underscores join the words of a multi-word skill
+    # ("spring-boot", "machine_learning") the same way: phrase
+    # matching reads both as spaces, so those spellings match
+    # "spring boot" and "machine learning". The swap is
+    # length-preserving, so the absorbed-component spans below still
+    # line up with the original text.
+    phrase_text = lowered.replace("-", " ").replace("_", " ")
     found = []
     # Scan both canonical tokens and known aliases; aliases resolve to
     # their canonical form below.
@@ -455,9 +457,10 @@ def skill_mentions(posting: str, required: List[str]) -> Dict[str, int]:
         for part in _split_compound(t):
             tokens.append(part)
             token_spans.append(span)
-    # Hyphens join the words of a multi-word skill ("spring-boot"):
-    # phrase counting reads them as spaces, like the extractor does.
-    phrase_text = lowered.replace("-", " ")
+    # Hyphens and underscores join the words of a multi-word skill
+    # ("spring-boot", "machine_learning"): phrase counting reads
+    # both as spaces, like the extractor does.
+    phrase_text = lowered.replace("-", " ").replace("_", " ")
     # Same version-suffix rule as extract_required_skills, so the counts
     # always agree with what the extractor found. A version-derived base
     # rides on its token's span ("python3" is one mention of python,
