@@ -872,3 +872,21 @@ def test_underscore_spellings_of_multiword_skills_match():
     # Profile side too.
     assert matcher.match(["machine_learning"], ["machine learning"])["score"] == 100
     assert matcher.match(["scikit_learn"], ["scikit-learn"])["score"] == 100
+
+
+def test_long_cloud_names_resolve_to_the_short_skills():
+    # Postings spell the clouds out: only "azure" used to be found in
+    # this line, so an AWS/GCP profile scored as if the posting asked
+    # for neither.
+    posting = "Amazon Web Services, Google Cloud Platform, Microsoft Azure"
+    assert matcher.extract_required_skills(posting) == ["aws", "azure", "gcp"]
+    mentions = matcher.skill_mentions(posting, ["aws", "gcp", "azure"])
+    assert mentions == {"aws": 1, "gcp": 1, "azure": 1}
+    # Both directions: long name on the profile, short in the posting
+    # requirements, and the other way round.
+    assert matcher.match(
+        ["Amazon Web Services", "Google Cloud"], ["aws", "gcp"]
+    )["score"] == 100
+    assert matcher.match(
+        ["aws", "azure"], ["amazon web services", "microsoft azure"]
+    )["score"] == 100

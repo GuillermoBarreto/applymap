@@ -181,6 +181,13 @@ SKILL_ALIASES = {
     # Bare "CI" ("CI pipelines") is the same practice as "CI/CD": the
     # token "ci/cd" never splits into "ci" on its own.
     "ci": "ci/cd",
+    # The clouds spelled out: "Amazon Web Services, Google Cloud
+    # Platform, Microsoft Azure" used to find only azure, so a posting
+    # asking for AWS/GCP in full scored as asking for neither.
+    "amazon web services": "aws",
+    "google cloud": "gcp",
+    "google cloud platform": "gcp",
+    "microsoft azure": "azure",
 }
 
 
