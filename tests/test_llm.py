@@ -525,3 +525,21 @@ def test_chat_rejects_base_url_without_http_scheme(monkeypatch):
             with pytest.raises(RuntimeError, match="APPLYMAP_API_BASE"):
                 llm.chat("system", "user")
         fake.assert_not_called()
+
+
+def test_chat_base_url_query_string_stays_after_the_path(monkeypatch):
+    # A base pasted with a query string (Azure-style ?api-version=...)
+    # used to get the path glued on after it, sending the request to
+    # /v1?api-version=1/chat/completions. The path belongs before the
+    # query; a fragment is not sent to a server at all.
+    monkeypatch.setenv("APPLYMAP_API_KEY", "test-key")
+    monkeypatch.setenv(
+        "APPLYMAP_API_BASE", "https://example.com/v1?api-version=2024-01#notes"
+    )
+    with mock.patch("urllib.request.urlopen") as fake:
+        fake.return_value.__enter__.return_value = _FakeResponse(_api_body("hi"))
+        assert llm.chat("system", "user") == "hi"
+    request = fake.call_args[0][0]
+    assert request.full_url == (
+        "https://example.com/v1/chat/completions?api-version=2024-01"
+    )

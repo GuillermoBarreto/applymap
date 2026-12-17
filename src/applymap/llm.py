@@ -101,6 +101,16 @@ def chat(system: str, user: str, *, max_tokens: int = 800) -> str:
             "APPLYMAP_API_BASE must be an http(s) URL like "
             f"https://api.openai.com/v1, got {cfg['base_url']!r}."
         )
+    # A base pasted with a query string (Azure-style
+    # ?api-version=...) used to get the path glued on after it:
+    # /v1?api-version=1/chat/completions. Put the path before the
+    # query and drop any fragment, which is never sent to a server.
+    endpoint = urllib.parse.urlunparse(
+        parsed_base._replace(
+            path=parsed_base.path.rstrip("/") + "/chat/completions",
+            fragment="",
+        )
+    )
     payload = {
         "model": cfg["model"],
         "max_tokens": max_tokens,
@@ -110,7 +120,7 @@ def chat(system: str, user: str, *, max_tokens: int = 800) -> str:
         ],
     }
     req = urllib.request.Request(
-        f"{cfg['base_url']}/chat/completions",
+        endpoint,
         data=json.dumps(payload).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
