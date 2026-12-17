@@ -237,6 +237,23 @@ def cmd_rank(args: argparse.Namespace) -> int:
     return 0
 
 
+def _csv_cell(value):
+    """A CSV cell that can't run as a spreadsheet formula.
+
+    Company, role, notes, and posting labels are free text: a cell
+    starting with =, +, -, or @ (after any leading whitespace a
+    spreadsheet would skip) executes as a formula when the export is
+    opened in Excel/Sheets (issue #94). Prefix those with a single
+    quote, which spreadsheets read as "this is text". Numbers and
+    plain text pass through untouched.
+    """
+    if isinstance(value, str) and value.lstrip(" \t\r\n")[:1] in (
+        "=", "+", "-", "@",
+    ):
+        return "'" + value
+    return value
+
+
 def _write_rank_csv(path: str, ranked: list) -> None:
     """Write ranked posting results to a CSV file for spreadsheets.
 
@@ -257,13 +274,13 @@ def _write_rank_csv(path: str, ranked: list) -> None:
         )
         for r in ranked:
             writer.writerow([
-                r["label"],
+                _csv_cell(r["label"]),
                 r["score"],
                 len(r["matched"]),
                 len(r["required"]),
                 r.get("depth", ""),
-                "; ".join(r["matched"]),
-                "; ".join(r["missing"]),
+                _csv_cell("; ".join(r["matched"])),
+                _csv_cell("; ".join(r["missing"])),
             ])
 
 
@@ -628,10 +645,10 @@ def cmd_export(args: argparse.Namespace) -> int:
             ])
             for e in entries:
                 writer.writerow([
-                    _as_text_cell(e.get("date", "")),
-                    _as_text_cell(e.get("company", "")),
-                    _as_text_cell(e.get("role", "")),
-                    _as_text_cell(e.get("status", "")),
+                    _csv_cell(_as_text_cell(e.get("date", ""))),
+                    _csv_cell(_as_text_cell(e.get("company", ""))),
+                    _csv_cell(_as_text_cell(e.get("role", ""))),
+                    _csv_cell(_as_text_cell(e.get("status", ""))),
                     # A bool score (hand-edited log, issue #66) is not a
                     # number: export a blank cell, not "True".
                     e.get("score") if _is_numeric_score(e.get("score")) else "",
@@ -639,12 +656,12 @@ def cmd_export(args: argparse.Namespace) -> int:
                     # written before those fields existed) is not a
                     # missing field: .get() returns None and join()
                     # raised TypeError, killing the whole export.
-                    "; ".join(_as_skill_list(e.get("matched_skills"))),
-                    "; ".join(_as_skill_list(e.get("missing_skills"))),
-                    _as_text_cell(e.get("posting", "")),
+                    _csv_cell("; ".join(_as_skill_list(e.get("matched_skills")))),
+                    _csv_cell("; ".join(_as_skill_list(e.get("missing_skills")))),
+                    _csv_cell(_as_text_cell(e.get("posting", ""))),
                     # Records tracked before --notes existed have no notes
                     # field; export an empty cell, not the literal "None".
-                    _as_text_cell(e.get("notes", "")),
+                    _csv_cell(_as_text_cell(e.get("notes", ""))),
                     # "true"/"false" to match the JSON boolean below.
                     str(_posting_changed(e)).lower(),
                 ])

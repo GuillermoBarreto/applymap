@@ -3336,3 +3336,50 @@ def test_unique_labels_skip_a_literal_suffixed_stem():
         [("a (2).txt", "z"), ("a.txt", "x"), ("other/a.txt", "y")]
     )
     assert [label for label, _ in labeled] == ["a (2)", "a", "a (3)"]
+
+
+def test_csv_exports_neutralize_spreadsheet_formula_cells(
+    tmp_path, monkeypatch
+):
+    # A company/role/notes cell starting with =, +, -, or @ runs as a
+    # formula when the CSV is opened in a spreadsheet (issue #94).
+    # Both CSV writers prefix such cells with a single quote; plain
+    # text and numbers are left alone.
+    import csv
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [{"date": "2026-10-10", "company": "=2+2", "role": "+SUM(A1:A2)",
+              "score": 67, "status": "applied", "posting": "-2+2",
+              "notes": " @cmd", "matched_skills": ["python"],
+              "missing_skills": ["kubernetes"]}]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    out = tmp_path / "apps.csv"
+    assert main(["export", "--csv", str(out)]) == 0
+    rows = list(csv.reader(out.read_text(encoding="utf-8").splitlines()))
+    assert rows[1][1] == "'=2+2"
+    assert rows[1][2] == "'+SUM(A1:A2)"
+    assert rows[1][3] == "applied"
+    assert rows[1][4] == "67"
+    assert rows[1][7] == "'-2+2"
+    assert rows[1][8] == "' @cmd"
+
+    rank_out = tmp_path / "rank.csv"
+    cli_mod._write_rank_csv(
+        str(rank_out),
+        [{"label": "=2+2", "score": 50, "matched": ["python"],
+          "required": ["python", "kubernetes"], "depth": 3,
+          "missing": ["kubernetes"]}],
+    )
+    rows = list(csv.reader(rank_out.read_text(encoding="utf-8").splitlines()))
+    assert rows[1][0] == "'=2+2"
+    assert rows[1][5] == "python"
+
+
