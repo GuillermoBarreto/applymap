@@ -703,12 +703,16 @@ def _as_skill_list(value) -> list:
     and raised TypeError, and export, where join() raised the same way.
     Only real text is a skill. A bare "" is no skills, not one skill
     named "": it used to count as a missing skill in stats' most-missing
-    list.
+    list. Blank entries inside the list are the same non-skill (they
+    counted as "" / "  " there and joined as stray separators in the
+    export), and surrounding whitespace is trimmed so " python " is
+    the skill it names.
     """
     if isinstance(value, str):
-        return [value] if value else []
+        return [value.strip()] if value.strip() else []
     if isinstance(value, list):
-        return [item for item in value if isinstance(item, str)]
+        return [item.strip() for item in value
+                if isinstance(item, str) and item.strip()]
     return []
 
 
@@ -765,10 +769,12 @@ def _most_missing_skills(entries: list, limit: int = 5) -> list:
     three postings outranks one missing from a single posting. Ties
     break alphabetically so the order is stable run to run. Records
     written before missing_skills existed carry none and are skipped.
+    Case doesn't split a skill: a hand-edited "Python" and the matcher's
+    "python" are one missing skill, not two entries with half the count.
     """
     counts: dict = {}
     for e in entries:
-        for skill in set(_as_skill_list(e.get("missing_skills"))):
+        for skill in {s.lower() for s in _as_skill_list(e.get("missing_skills"))}:
             counts[skill] = counts.get(skill, 0) + 1
     ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
     return [{"skill": skill, "count": count}

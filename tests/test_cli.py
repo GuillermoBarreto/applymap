@@ -3383,3 +3383,34 @@ def test_csv_exports_neutralize_spreadsheet_formula_cells(
     assert rows[1][5] == "python"
 
 
+def test_stats_blank_and_cased_missing_skills_count_once(
+    tmp_path, monkeypatch, capsys
+):
+    # Blank entries inside missing_skills used to count as missing
+    # skills named "" / "  " (only the bare-"" shape was handled), and
+    # "Python" vs "python" counted as two different skills.
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": "2026-10-10", "company": "Acme", "role": "Backend Dev",
+                 "score": 67, "status": "applied",
+                 "missing_skills": ["Python", "", "  "]},
+                {"date": "2026-10-12", "company": "Globex", "role": "SDE",
+                 "score": 82, "status": "interview",
+                 "missing_skills": ["python", " kubernetes "]},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    assert main(["stats", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["most_missing_skills"] == [
+        {"skill": "python", "count": 2},
+        {"skill": "kubernetes", "count": 1},
+    ]
