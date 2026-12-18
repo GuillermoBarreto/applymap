@@ -583,7 +583,12 @@ def match(profile_skills: List[str], required: List[str]) -> Dict[str, object]:
     # match_key, not canonicalize: a versioned requirement ("python3")
     # is the bare skill, the same expansion the profile side gets
     # above — otherwise match(["python"], ["python3"]) scored 0.
-    req = list(dict.fromkeys(match_key(s) for s in required))  # de-duplicate, keep order
+    # Blank entries are not requirements (issue #96): a "" in the list
+    # used to count as a skill nothing could match, so an all-blank
+    # list scored 0 instead of reporting no requirements.
+    req = list(dict.fromkeys(
+        key for s in required if (key := match_key(s))
+    ))  # de-duplicate, keep order
     matched = [s for s in req if s in have]
     missing = [s for s in req if s not in have]
     no_requirements = not req
