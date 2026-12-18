@@ -32,7 +32,7 @@ SKILL_TOKENS = {
     # Mobile / frontend / data stacks that show up in real postings.
     "flutter", "dart", "svelte", "nuxt", "prisma", "airflow", "dbt",
     # Languages and tools that show up in real postings but were missed.
-    "ruby", "php", "swift", "kotlin", "figma",
+    "ruby", "rails", "php", "swift", "kotlin", "figma",
     # Frequently-requested in infra/devops postings but previously missed.
     "microservices", "websockets", "devops", "serverless", "unix",
     "powershell", "gradle", "maven", "helm",
@@ -188,6 +188,10 @@ SKILL_ALIASES = {
     "google cloud": "gcp",
     "google cloud platform": "gcp",
     "microsoft azure": "azure",
+    # The framework's full name: "Ruby on Rails" used to extract only
+    # ruby, so a profile listing rails scored 0 on the postings that
+    # ask for it by its full name.
+    "ruby on rails": "rails",
 }
 
 

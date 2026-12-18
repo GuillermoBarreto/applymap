@@ -906,3 +906,18 @@ def test_match_ignores_blank_required_skills():
     assert report["score"] == 100
     assert report["required"] == ["python"]
 
+
+def test_rails_postings_extract_rails():
+    # "Ruby on Rails" used to extract only ruby, and a bare "Rails
+    # developer" posting extracted nothing at all, so a profile
+    # listing rails never matched either spelling.
+    posting = "Ruby on Rails developer. Rails experience required."
+    found = matcher.extract_required_skills(posting)
+    assert "rails" in found
+    assert "ruby" in found
+    mentions = matcher.skill_mentions(posting, ["rails"])
+    assert mentions == {"rails": 2}
+    # Both directions: the long name on the profile, the short
+    # requirement, and the other way round.
+    assert matcher.match(["Ruby on Rails"], ["rails"])["score"] == 100
+    assert matcher.match(["rails"], ["ruby on rails"])["score"] == 100
