@@ -553,10 +553,21 @@ def _sort_date(entry: dict) -> str:
 
     A hand-edited log can hold a non-string date (a bare 20261127):
     comparing it against real "YYYY-MM-DD" strings raises TypeError
-    and crashes `applications` and `export`. Coerce to text so the
-    sort stays deterministic; the record itself is untouched.
+    and crashes `applications` and `export`. Parse what is a date
+    (the bare YYYYMMDD form included) and normalize it; anything
+    else ("unknown", a stray word) sorts as undated — last in the
+    newest-first listing, instead of ahead of every real date the
+    way the raw text sorted. The record itself is untouched.
     """
-    return str(entry.get("date") or "")
+    text = str(entry.get("date") or "").strip()
+    try:
+        return datetime.date.fromisoformat(text).isoformat()
+    except ValueError:
+        pass
+    try:
+        return datetime.datetime.strptime(text, "%Y%m%d").date().isoformat()
+    except ValueError:
+        return ""
 
 
 def cmd_applications(args: argparse.Namespace) -> int:

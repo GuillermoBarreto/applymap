@@ -890,3 +890,34 @@ def test_long_cloud_names_resolve_to_the_short_skills():
     assert matcher.match(
         ["aws", "azure"], ["amazon web services", "microsoft azure"]
     )["score"] == 100
+
+
+def test_match_ignores_blank_required_skills():
+    # A blank entry in the required list is not a skill (issue #96):
+    # it used to count as a requirement named "" that nothing could
+    # match, so an all-blank list scored 0 instead of reporting no
+    # requirements, and one blank next to a real skill halved the score.
+    report = matcher.match(["python"], ["", "  "])
+    assert report["score"] is None
+    assert report["no_requirements"] is True
+    assert report["required"] == []
+    assert report["missing"] == []
+    report = matcher.match(["python"], ["python", ""])
+    assert report["score"] == 100
+    assert report["required"] == ["python"]
+
+
+def test_rails_postings_extract_rails():
+    # "Ruby on Rails" used to extract only ruby, and a bare "Rails
+    # developer" posting extracted nothing at all, so a profile
+    # listing rails never matched either spelling.
+    posting = "Ruby on Rails developer. Rails experience required."
+    found = matcher.extract_required_skills(posting)
+    assert "rails" in found
+    assert "ruby" in found
+    mentions = matcher.skill_mentions(posting, ["rails"])
+    assert mentions == {"rails": 2}
+    # Both directions: the long name on the profile, the short
+    # requirement, and the other way round.
+    assert matcher.match(["Ruby on Rails"], ["rails"])["score"] == 100
+    assert matcher.match(["rails"], ["ruby on rails"])["score"] == 100
