@@ -3414,3 +3414,34 @@ def test_stats_blank_and_cased_missing_skills_count_once(
         {"skill": "python", "count": 2},
         {"skill": "kubernetes", "count": 1},
     ]
+
+
+def test_applications_unparseable_dates_sort_last(tmp_path, monkeypatch, capsys):
+    # A hand-edited date that isn't a date ("unknown") used to sort
+    # ahead of every real date, because the listing sorted the raw
+    # strings newest-first and "unknown" beats "2026-..." as text.
+    # Undated records belong at the bottom, not the top.
+    import json
+
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": "unknown", "company": "Undated Co",
+                 "role": "Backend Dev", "score": 50, "status": "applied"},
+                {"date": "2026-10-10", "company": "Older Co",
+                 "role": "Backend Dev", "score": 67, "status": "applied"},
+                {"date": "2026-12-01", "company": "Newer Co",
+                 "role": "Backend Dev", "score": 82, "status": "applied"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    assert main(["applications", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert [row["company"] for row in data] == [
+        "Newer Co", "Older Co", "Undated Co",
+    ]
