@@ -921,3 +921,20 @@ def test_rails_postings_extract_rails():
     # requirement, and the other way round.
     assert matcher.match(["Ruby on Rails"], ["rails"])["score"] == 100
     assert matcher.match(["rails"], ["ruby on rails"])["score"] == 100
+
+
+def test_ecmascript_postings_extract_javascript():
+    # "ECMAScript 2022" / "ES6 modules" extracted nothing (issue #98),
+    # so a javascript profile scored no-requirements on postings that
+    # name the language by its spec name, and a profile listing "es6"
+    # never matched a javascript requirement.
+    found = matcher.extract_required_skills(
+        "Strong ECMAScript 2022 and ES6 modules experience."
+    )
+    assert found == ["javascript"]
+    assert matcher.skill_mentions(
+        "ECMAScript and ES6", ["javascript"]
+    ) == {"javascript": 2}
+    assert matcher.match(["es6"], ["javascript"])["score"] == 100
+    assert matcher.match(["javascript"], ["ecmascript"])["score"] == 100
+    assert matcher.match(["ES2015"], ["javascript"])["score"] == 100
