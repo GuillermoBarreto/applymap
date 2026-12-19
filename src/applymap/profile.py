@@ -221,8 +221,17 @@ def normalize(data: Dict[str, Any]) -> Dict[str, Any]:
     profile["skills"] = list(dict.fromkeys(profile["skills"]))
     # Experience and target roles get the same treatment: a repeated line
     # in a hand-edited profile used to repeat in cover letters and reports.
-    profile["experience"] = list(dict.fromkeys(profile["experience"]))
-    profile["target_roles"] = list(dict.fromkeys(profile["target_roles"]))
+    # Case and spacing don't make it a different line ("Built X" next to
+    # "built x" repeated too), so de-dupe on the folded text and keep
+    # the first spelling.
+    def _dedupe(lines):
+        seen = {}
+        for line in lines:
+            seen.setdefault(" ".join(line.casefold().split()), line)
+        return list(seen.values())
+
+    profile["experience"] = _dedupe(profile["experience"])
+    profile["target_roles"] = _dedupe(profile["target_roles"])
     return profile
 
 

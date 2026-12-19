@@ -192,6 +192,22 @@ SKILL_ALIASES = {
     # ruby, so a profile listing rails scored 0 on the postings that
     # ask for it by its full name.
     "ruby on rails": "rails",
+    # The spec name for the language: "ECMAScript 2022" and "ES6
+    # modules" extracted nothing, so those postings scored as asking
+    # for no skills at all (issue #98). The yearly spellings from
+    # ES2015 on are the same language too.
+    "ecmascript": "javascript",
+    "es6": "javascript",
+    "es2015": "javascript",
+    "es2016": "javascript",
+    "es2017": "javascript",
+    "es2018": "javascript",
+    "es2019": "javascript",
+    "es2020": "javascript",
+    "es2021": "javascript",
+    "es2022": "javascript",
+    "es2023": "javascript",
+    "es2024": "javascript",
 }
 
 

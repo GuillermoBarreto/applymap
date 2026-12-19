@@ -276,3 +276,17 @@ def test_normalize_keeps_ci_cd_whole_next_to_other_separators():
     from applymap import matcher
 
     assert matcher.match(p["skills"], ["ci/cd", "python"])["score"] == 100
+
+
+def test_normalize_dedupes_experience_and_roles_ignoring_case():
+    # De-dupe was exact-match only, so "Built X" / "built x" and
+    # "SDE" / "sde" both survived and repeated in cover letters.
+    # First spelling wins, like the exact-duplicate case.
+    p = profile_mod.normalize(
+        {
+            "experience": ["Built X", "built x", "Shipped Y"],
+            "target_roles": ["SDE", "sde", "Backend"],
+        }
+    )
+    assert p["experience"] == ["Built X", "Shipped Y"]
+    assert p["target_roles"] == ["SDE", "Backend"]

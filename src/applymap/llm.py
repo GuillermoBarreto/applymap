@@ -81,6 +81,11 @@ def _retry_delay_seconds(exc: urllib.error.HTTPError) -> float:
 
 def chat(system: str, user: str, *, max_tokens: int = 800) -> str:
     """Send one chat-completion request and return the assistant text."""
+    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int):
+        # True and 1.5 used to sail into the payload, and a string or
+        # None died on the comparison below with a raw TypeError. A
+        # token limit is a whole number; say so up front.
+        raise ValueError("max_tokens must be a positive integer")
     if max_tokens < 1:
         # A 0 or negative limit goes straight to the API, which rejects
         # it with a confusing provider error. Fail fast, before the key
