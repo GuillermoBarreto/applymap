@@ -543,3 +543,15 @@ def test_chat_base_url_query_string_stays_after_the_path(monkeypatch):
     assert request.full_url == (
         "https://example.com/v1/chat/completions?api-version=2024-01"
     )
+
+
+def test_chat_rejects_non_integer_max_tokens_before_key_check(monkeypatch):
+    # Only "< 1" was checked: True and 1.5 sailed into the payload,
+    # and a string or None died on the comparison with a raw TypeError
+    # instead of the friendly ValueError 0/negative gets.
+    import pytest
+
+    monkeypatch.delenv("APPLYMAP_API_KEY", raising=False)
+    for bad in (True, 1.5, "800", None):
+        with pytest.raises(ValueError, match="max_tokens"):
+            llm.chat("system", "user", max_tokens=bad)
