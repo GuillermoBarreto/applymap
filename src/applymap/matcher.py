@@ -169,9 +169,14 @@ SKILL_ALIASES = {
     "cloud formation": "cloudformation",
     # .NET spellings: "ASP.NET" is one token, "dotnet" is one token,
     # and "Dot Net" is two words — all the same stack as ".NET".
+    # The space spellings "ASP NET" and "C Sharp" extracted nothing
+    # (issue #100): postings that spell the symbols out scored as
+    # asking for no skills, and a profile listing them never matched.
     "asp.net": ".net",
+    "asp net": ".net",
     "dotnet": ".net",
     "dot net": ".net",
+    "c sharp": "c#",
     # Space spelling: "Mac OS" is two words for the same platform as
     # "macOS", and a profile listing it never resolved either.
     "mac os": "macos",
