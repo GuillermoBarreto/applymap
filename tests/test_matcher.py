@@ -938,3 +938,28 @@ def test_ecmascript_postings_extract_javascript():
     assert matcher.match(["es6"], ["javascript"])["score"] == 100
     assert matcher.match(["javascript"], ["ecmascript"])["score"] == 100
     assert matcher.match(["ES2015"], ["javascript"])["score"] == 100
+
+
+def test_c_sharp_and_asp_net_space_spellings_extract():
+    # "C Sharp developer" and "ASP NET Core" extracted nothing
+    # (issue #100), so those postings scored as no-requirements and a
+    # profile listing "c sharp" / "asp net" scored 0 against the
+    # c# / .net spellings, even though "node js" and "rest api"
+    # space spellings already resolve.
+    found = matcher.extract_required_skills(
+        "C Sharp developer building ASP NET Core services."
+    )
+    assert found == [".net", "c#"]
+    # Each spelling counts once, dotted forms included.
+    assert matcher.skill_mentions(
+        "C Sharp and C#", ["c#"]
+    ) == {"c#": 2}
+    assert matcher.skill_mentions(
+        "ASP NET, ASP.NET and .NET", [".net"]
+    ) == {".net": 3}
+    # Both directions: space spelling on the profile, symbol
+    # requirement, and the other way round.
+    assert matcher.match(["c sharp"], ["c#"])["score"] == 100
+    assert matcher.match(["c#"], ["C Sharp"])["score"] == 100
+    assert matcher.match(["asp net"], [".net"])["score"] == 100
+    assert matcher.match([".net"], ["ASP NET"])["score"] == 100
