@@ -114,6 +114,11 @@ SKILL_ALIASES = {
     "nodejs": "node",
     "reactjs": "react",
     "vuejs": "vue",
+    # Fused spellings that extracted nothing (issue #102):
+    # "AngularJS" and "NuxtJS" are single tokens, so the bare
+    # "angular" / "nuxt" tokens never matched them.
+    "angularjs": "angular",
+    "nuxtjs": "nuxt",
     # Alternate spellings common in real postings.
     "restful": "rest",
     "websocket": "websockets",
@@ -123,6 +128,7 @@ SKILL_ALIASES = {
     "react.js": "react",
     "vue.js": "vue",
     "angular.js": "angular",
+    "nuxt.js": "nuxt",
     "express.js": "express",
     "docker-compose": "docker compose",
     # Fused framework spellings: "TailwindCSS" in a posting is one token,

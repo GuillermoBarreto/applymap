@@ -963,3 +963,29 @@ def test_c_sharp_and_asp_net_space_spellings_extract():
     assert matcher.match(["c#"], ["C Sharp"])["score"] == 100
     assert matcher.match(["asp net"], [".net"])["score"] == 100
     assert matcher.match([".net"], ["ASP NET"])["score"] == 100
+
+
+def test_angularjs_and_nuxt_spellings_extract():
+    # "AngularJS", "Nuxt.js" and "NuxtJS" extracted nothing
+    # (issue #102), so those postings scored as no-requirements and
+    # a profile listing them scored 0, even though "angular.js" ->
+    # angular and bare "nuxt" already resolve.
+    found = matcher.extract_required_skills(
+        "AngularJS migration, Nuxt.js frontend."
+    )
+    assert found == ["angular", "nuxt"]
+    assert matcher.extract_required_skills("NuxtJS") == ["nuxt"]
+    # Each spelling counts once, the dotted form included, and the
+    # fused "JS" is not a separate javascript requirement.
+    assert matcher.skill_mentions(
+        "AngularJS, Angular.js and Angular", ["angular"]
+    ) == {"angular": 3}
+    assert matcher.skill_mentions(
+        "Nuxt.js, NuxtJS and Nuxt", ["nuxt"]
+    ) == {"nuxt": 3}
+    # Both directions: alternate spelling on the profile, canonical
+    # requirement, and the other way round.
+    assert matcher.match(["angularjs"], ["angular"])["score"] == 100
+    assert matcher.match(["angular"], ["AngularJS"])["score"] == 100
+    assert matcher.match(["nuxt.js"], ["nuxt"])["score"] == 100
+    assert matcher.match(["nuxt"], ["NuxtJS"])["score"] == 100
