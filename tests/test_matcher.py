@@ -963,3 +963,63 @@ def test_c_sharp_and_asp_net_space_spellings_extract():
     assert matcher.match(["c#"], ["C Sharp"])["score"] == 100
     assert matcher.match(["asp net"], [".net"])["score"] == 100
     assert matcher.match([".net"], ["ASP NET"])["score"] == 100
+
+
+def test_angularjs_and_nuxt_spellings_extract():
+    # "AngularJS", "Nuxt.js" and "NuxtJS" extracted nothing
+    # (issue #102), so those postings scored as no-requirements and
+    # a profile listing them scored 0, even though "angular.js" ->
+    # angular and bare "nuxt" already resolve.
+    found = matcher.extract_required_skills(
+        "AngularJS migration, Nuxt.js frontend."
+    )
+    assert found == ["angular", "nuxt"]
+    assert matcher.extract_required_skills("NuxtJS") == ["nuxt"]
+    # Each spelling counts once, the dotted form included, and the
+    # fused "JS" is not a separate javascript requirement.
+    assert matcher.skill_mentions(
+        "AngularJS, Angular.js and Angular", ["angular"]
+    ) == {"angular": 3}
+    assert matcher.skill_mentions(
+        "Nuxt.js, NuxtJS and Nuxt", ["nuxt"]
+    ) == {"nuxt": 3}
+    # Both directions: alternate spelling on the profile, canonical
+    # requirement, and the other way round.
+    assert matcher.match(["angularjs"], ["angular"])["score"] == 100
+    assert matcher.match(["angular"], ["AngularJS"])["score"] == 100
+    assert matcher.match(["nuxt.js"], ["nuxt"])["score"] == 100
+    assert matcher.match(["nuxt"], ["NuxtJS"])["score"] == 100
+
+
+def test_micro_services_and_web_sockets_split_spellings_extract():
+    # "micro-services" / "micro services" and "web sockets" /
+    # "web-sockets" extracted nothing, so postings written that way
+    # scored as asking for neither skill and a profile listing the
+    # split spelling scored 0, even though the fused and singular
+    # forms ("microservices", "websocket") already resolve.
+    found = matcher.extract_required_skills(
+        "Build micro-services talking over web sockets."
+    )
+    assert found == ["microservices", "websockets"]
+    assert matcher.extract_required_skills(
+        "micro services, web-sockets"
+    ) == ["microservices", "websockets"]
+    # The singular split spellings are the same skills too.
+    assert matcher.extract_required_skills(
+        "one micro service, one web socket"
+    ) == ["microservices", "websockets"]
+    # Each spelling counts once, hyphenated forms included.
+    assert matcher.skill_mentions(
+        "microservices, micro-services and micro service",
+        ["microservices"],
+    ) == {"microservices": 3}
+    assert matcher.skill_mentions(
+        "websockets, web-sockets and web socket", ["websockets"]
+    ) == {"websockets": 3}
+    # Both directions, hyphenated profile spellings included.
+    assert matcher.match(["micro services"], ["microservices"])["score"] == 100
+    assert matcher.match(["micro-services"], ["microservices"])["score"] == 100
+    assert matcher.match(["microservices"], ["micro service"])["score"] == 100
+    assert matcher.match(["web sockets"], ["websockets"])["score"] == 100
+    assert matcher.match(["web-sockets"], ["websockets"])["score"] == 100
+    assert matcher.match(["websockets"], ["web socket"])["score"] == 100
