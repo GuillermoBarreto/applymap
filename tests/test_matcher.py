@@ -989,3 +989,37 @@ def test_angularjs_and_nuxt_spellings_extract():
     assert matcher.match(["angular"], ["AngularJS"])["score"] == 100
     assert matcher.match(["nuxt.js"], ["nuxt"])["score"] == 100
     assert matcher.match(["nuxt"], ["NuxtJS"])["score"] == 100
+
+
+def test_micro_services_and_web_sockets_split_spellings_extract():
+    # "micro-services" / "micro services" and "web sockets" /
+    # "web-sockets" extracted nothing, so postings written that way
+    # scored as asking for neither skill and a profile listing the
+    # split spelling scored 0, even though the fused and singular
+    # forms ("microservices", "websocket") already resolve.
+    found = matcher.extract_required_skills(
+        "Build micro-services talking over web sockets."
+    )
+    assert found == ["microservices", "websockets"]
+    assert matcher.extract_required_skills(
+        "micro services, web-sockets"
+    ) == ["microservices", "websockets"]
+    # The singular split spellings are the same skills too.
+    assert matcher.extract_required_skills(
+        "one micro service, one web socket"
+    ) == ["microservices", "websockets"]
+    # Each spelling counts once, hyphenated forms included.
+    assert matcher.skill_mentions(
+        "microservices, micro-services and micro service",
+        ["microservices"],
+    ) == {"microservices": 3}
+    assert matcher.skill_mentions(
+        "websockets, web-sockets and web socket", ["websockets"]
+    ) == {"websockets": 3}
+    # Both directions, hyphenated profile spellings included.
+    assert matcher.match(["micro services"], ["microservices"])["score"] == 100
+    assert matcher.match(["micro-services"], ["microservices"])["score"] == 100
+    assert matcher.match(["microservices"], ["micro service"])["score"] == 100
+    assert matcher.match(["web sockets"], ["websockets"])["score"] == 100
+    assert matcher.match(["web-sockets"], ["websockets"])["score"] == 100
+    assert matcher.match(["websockets"], ["web socket"])["score"] == 100

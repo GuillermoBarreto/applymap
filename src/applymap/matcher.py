@@ -123,6 +123,21 @@ SKILL_ALIASES = {
     "restful": "rest",
     "websocket": "websockets",
     "microservice": "microservices",
+    # Split spellings of the same two skills: "micro-services" /
+    # "micro services" and "web sockets" / "web-sockets" extracted
+    # nothing. Phrase matching reads hyphens as spaces, so the
+    # space forms cover hyphenated postings; the hyphenated aliases
+    # are for a profile listing them, which canonicalize() does not
+    # split. Singular split forms ride along with the singular
+    # fused aliases above.
+    "micro services": "microservices",
+    "micro-services": "microservices",
+    "micro service": "microservices",
+    "micro-service": "microservices",
+    "web sockets": "websockets",
+    "web-sockets": "websockets",
+    "web socket": "websockets",
+    "web-socket": "websockets",
     # Dotted framework spellings: the tokenizer keeps "react.js" as one
     # token, so it never matched the bare "react" token before.
     "react.js": "react",
