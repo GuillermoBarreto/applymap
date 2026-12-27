@@ -156,6 +156,17 @@ SKILL_ALIASES = {
     "java-script": "javascript",
     "type script": "typescript",
     "type-script": "typescript",
+    # Split spellings of two more fused names: "Git Hub" extracted
+    # git and "Circle CI" extracted ci/cd (the bare-CI alias), the
+    # wrong skill both times (see _COMPONENT_ABSORBED_BY). The
+    # Actions feature splits the same way. Hyphenated aliases
+    # cover profile listings.
+    "git hub": "github",
+    "git-hub": "github",
+    "git hub actions": "github actions",
+    "git-hub-actions": "github actions",
+    "circle ci": "circleci",
+    "circle-ci": "circleci",
     # Dotted framework spellings: the tokenizer keeps "react.js" as one
     # token, so it never matched the bare "react" token before.
     "react.js": "react",
@@ -393,6 +404,11 @@ _COMPONENT_ABSORBED_BY = {
     # The "java" in "Java Script" names JavaScript, not Java: a
     # posting asking for the split spelling is not asking for both.
     "java": ("java script",),
+    # Same shape: the "git" in "Git Hub" names GitHub, not Git,
+    # and the "CI" in "Circle CI" names CircleCI, not generic
+    # CI/CD practice.
+    "git": ("git hub",),
+    "ci/cd": ("circle ci",),
 }
 
 
@@ -433,7 +449,11 @@ def _has_standalone_occurrence(lowered: str, skill: str, spans) -> bool:
                 return True
     for match in re.finditer(r"[a-z0-9][a-z0-9+#./\-]*", lowered):
         token = match.group(0).rstrip(".")
-        span = match.span()
+        # The span ends where the token does, not where its
+        # sentence-final dots do: "Circle CI." otherwise left the
+        # "ci" token poking past the "circle ci" span, so it read
+        # as a standalone CI mention.
+        span = (match.start(), match.start() + len(token))
         for part in [token, *_split_compound(token)]:
             # A yearly edition is a javascript surface form too, even
             # though the pattern spellings are not listed in forms:
@@ -544,7 +564,10 @@ def skill_mentions(posting: str, required: List[str]) -> Dict[str, int]:
     # text longer, so the two lists could disagree in length and zip()
     # paired raw tokens with the wrong spans.
     raw_hits = [
-        (m.group(0).rstrip("."), m.span())
+        # Span ends at the token, not its sentence-final dots, so
+        # an absorbed component at sentence end ("Circle CI.")
+        # stays inside the longer name's span.
+        (t := m.group(0).rstrip("."), (m.start(), m.start() + len(t)))
         for m in re.finditer(r"[a-zA-Z0-9][a-zA-Z0-9+#./\-]*", posting)
     ]
     token_hits = [(t.lower(), span) for t, span in raw_hits]
