@@ -152,6 +152,9 @@ SKILL_ALIASES = {
     "big-query": "bigquery",
     "elastic search": "elasticsearch",
     "elastic-search": "elasticsearch",
+    # Same split shape: "Open Search" extracted nothing.
+    "open search": "opensearch",
+    "open-search": "opensearch",
     "power shell": "powershell",
     "power-shell": "powershell",
     # Split spellings of the two script languages: "Type Script"
@@ -217,6 +220,12 @@ SKILL_ALIASES = {
     # skills, and a profile listing them never resolved either.
     "apache spark": "spark",
     "apache-spark": "spark",
+    # Split spelling: "Data Bricks" extracted nothing.
+    "data bricks": "databricks",
+    "data-bricks": "databricks",
+    # And "Snow Flake" extracted nothing either.
+    "snow flake": "snowflake",
+    "snow-flake": "snowflake",
     "powerbi": "power bi",
     "power-bi": "power bi",
     # Fused spellings common in postings: "SpringBoot" and
@@ -249,6 +258,9 @@ SKILL_ALIASES = {
     # Space spelling: "Cloud Formation" in a posting is two words,
     # the token is one.
     "cloud formation": "cloudformation",
+    # Same split shape: "Cloud Watch" extracted nothing.
+    "cloud watch": "cloudwatch",
+    "cloud-watch": "cloudwatch",
     # .NET spellings: "ASP.NET" is one token, "dotnet" is one token,
     # and "Dot Net" is two words — all the same stack as ".NET".
     # The space spellings "ASP NET" and "C Sharp" extracted nothing

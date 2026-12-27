@@ -1378,3 +1378,75 @@ def test_sql_lite_split_spelling_extracts_sqlite():
     assert matcher.match(["sql-lite"], ["sqlite"])["score"] == 100
     assert matcher.match(["sqlite"], ["SQL Lite"])["score"] == 100
     assert matcher.match(["sql"], ["SQL Lite"])["score"] == 0
+
+
+def test_cloud_watch_split_spelling_extracts_cloudwatch():
+    # "Cloud Watch" extracted nothing, so an AWS posting written
+    # that way never asked for cloudwatch and a cloudwatch
+    # profile scored a miss. The fused spelling already resolved.
+    assert matcher.extract_required_skills(
+        "Cloud Watch experience."
+    ) == ["cloudwatch"]
+    assert matcher.extract_required_skills("cloud-watch") == ["cloudwatch"]
+    assert matcher.skill_mentions(
+        "CloudWatch, Cloud Watch and cloud-watch", ["cloudwatch"]
+    ) == {"cloudwatch": 3}
+    assert matcher.extract_required_skills("Cloud Watch.") == ["cloudwatch"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["cloud watch"], ["cloudwatch"])["score"] == 100
+    assert matcher.match(["cloud-watch"], ["cloudwatch"])["score"] == 100
+    assert matcher.match(["cloudwatch"], ["Cloud Watch"])["score"] == 100
+
+
+def test_open_search_split_spelling_extracts_opensearch():
+    # "Open Search" extracted nothing, unlike "Elastic Search"
+    # which already resolves, so a posting written that way
+    # never asked for opensearch. The fused spelling resolved.
+    assert matcher.extract_required_skills(
+        "Open Search experience."
+    ) == ["opensearch"]
+    assert matcher.extract_required_skills("open-search") == ["opensearch"]
+    assert matcher.skill_mentions(
+        "OpenSearch, Open Search and open-search", ["opensearch"]
+    ) == {"opensearch": 3}
+    assert matcher.extract_required_skills("Open Search.") == ["opensearch"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["open search"], ["opensearch"])["score"] == 100
+    assert matcher.match(["open-search"], ["opensearch"])["score"] == 100
+    assert matcher.match(["opensearch"], ["Open Search"])["score"] == 100
+
+
+def test_data_bricks_split_spelling_extracts_databricks():
+    # "Data Bricks" extracted nothing, so a data posting
+    # written that way never asked for databricks and a
+    # databricks profile scored a miss. Fused already resolved.
+    assert matcher.extract_required_skills(
+        "Data Bricks experience."
+    ) == ["databricks"]
+    assert matcher.extract_required_skills("data-bricks") == ["databricks"]
+    assert matcher.skill_mentions(
+        "Databricks, Data Bricks and data-bricks", ["databricks"]
+    ) == {"databricks": 3}
+    assert matcher.extract_required_skills("Data Bricks.") == ["databricks"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["data bricks"], ["databricks"])["score"] == 100
+    assert matcher.match(["data-bricks"], ["databricks"])["score"] == 100
+    assert matcher.match(["databricks"], ["Data Bricks"])["score"] == 100
+
+
+def test_snow_flake_split_spelling_extracts_snowflake():
+    # "Snow Flake" extracted nothing, so a warehouse posting
+    # written that way never asked for snowflake. The fused
+    # spelling already resolved.
+    assert matcher.extract_required_skills(
+        "Snow Flake experience."
+    ) == ["snowflake"]
+    assert matcher.extract_required_skills("snow-flake") == ["snowflake"]
+    assert matcher.skill_mentions(
+        "Snowflake, Snow Flake and snow-flake", ["snowflake"]
+    ) == {"snowflake": 3}
+    assert matcher.extract_required_skills("Snow Flake.") == ["snowflake"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["snow flake"], ["snowflake"])["score"] == 100
+    assert matcher.match(["snow-flake"], ["snowflake"])["score"] == 100
+    assert matcher.match(["snowflake"], ["Snow Flake"])["score"] == 100
