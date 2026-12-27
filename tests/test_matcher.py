@@ -1432,3 +1432,21 @@ def test_data_bricks_split_spelling_extracts_databricks():
     assert matcher.match(["data bricks"], ["databricks"])["score"] == 100
     assert matcher.match(["data-bricks"], ["databricks"])["score"] == 100
     assert matcher.match(["databricks"], ["Data Bricks"])["score"] == 100
+
+
+def test_snow_flake_split_spelling_extracts_snowflake():
+    # "Snow Flake" extracted nothing, so a warehouse posting
+    # written that way never asked for snowflake. The fused
+    # spelling already resolved.
+    assert matcher.extract_required_skills(
+        "Snow Flake experience."
+    ) == ["snowflake"]
+    assert matcher.extract_required_skills("snow-flake") == ["snowflake"]
+    assert matcher.skill_mentions(
+        "Snowflake, Snow Flake and snow-flake", ["snowflake"]
+    ) == {"snowflake": 3}
+    assert matcher.extract_required_skills("Snow Flake.") == ["snowflake"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["snow flake"], ["snowflake"])["score"] == 100
+    assert matcher.match(["snow-flake"], ["snowflake"])["score"] == 100
+    assert matcher.match(["snowflake"], ["Snow Flake"])["score"] == 100

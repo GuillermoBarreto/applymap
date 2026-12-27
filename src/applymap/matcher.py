@@ -223,6 +223,9 @@ SKILL_ALIASES = {
     # Split spelling: "Data Bricks" extracted nothing.
     "data bricks": "databricks",
     "data-bricks": "databricks",
+    # And "Snow Flake" extracted nothing either.
+    "snow flake": "snowflake",
+    "snow-flake": "snowflake",
     "powerbi": "power bi",
     "power-bi": "power bi",
     # Fused spellings common in postings: "SpringBoot" and
