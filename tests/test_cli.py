@@ -3445,3 +3445,44 @@ def test_applications_unparseable_dates_sort_last(tmp_path, monkeypatch, capsys)
     assert [row["company"] for row in data] == [
         "Newer Co", "Older Co", "Undated Co",
     ]
+
+
+def test_stats_most_missing_merges_alias_spellings(tmp_path, monkeypatch, capsys):
+    # Most-missing folded case but not aliases, so a hand-edited log
+    # with "k8s" in one record and "kubernetes" in another reported
+    # two skills missing once each instead of one skill missing
+    # twice — the study-next list understated exactly the skills
+    # postings spell more than one way. Versioned spellings
+    # ("python3") split from the bare skill the same way.
+    import json
+    from applymap import cli as cli_mod
+
+    log = tmp_path / "applications.json"
+    log.write_text(
+        json.dumps(
+            [
+                {"date": "2026-12-18", "company": "Acme", "role": "SDE",
+                 "score": 50, "status": "applied",
+                 "missing_skills": ["k8s", "JS", "python3"]},
+                {"date": "2026-12-19", "company": "Globex", "role": "SDE",
+                 "score": 60, "status": "applied",
+                 "missing_skills": ["kubernetes", "javascript", "python"]},
+                # Both spellings in one record are still one missing
+                # skill for that application, not two.
+                {"date": "2026-12-20", "company": "Initech", "role": "SDE",
+                 "score": 70, "status": "applied",
+                 "missing_skills": ["k8s", "kubernetes", "cobol"]},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cli_mod, "TRACKING_PATH", log)
+    rc = main(["stats", "--json"])
+    assert rc == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["most_missing_skills"] == [
+        {"skill": "kubernetes", "count": 3},
+        {"skill": "javascript", "count": 2},
+        {"skill": "python", "count": 2},
+        {"skill": "cobol", "count": 1},
+    ]

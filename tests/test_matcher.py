@@ -1023,3 +1023,101 @@ def test_micro_services_and_web_sockets_split_spellings_extract():
     assert matcher.match(["web sockets"], ["websockets"])["score"] == 100
     assert matcher.match(["web-sockets"], ["websockets"])["score"] == 100
     assert matcher.match(["websockets"], ["web socket"])["score"] == 100
+
+
+def test_es_year_spellings_resolve_by_pattern():
+    # The yearly aliases stopped at es2024 (issue #104), so "ES2025
+    # modules" extracted nothing and a profile listing "es2025"
+    # scored 0, even though "ECMAScript 2025" already resolves.
+    # Yearly spellings resolve by pattern now, so next year's
+    # edition works without another alias edit.
+    assert matcher.extract_required_skills("ES2025 modules") == ["javascript"]
+    assert matcher.extract_required_skills("ES2026") == ["javascript"]
+    assert matcher.extract_required_skills("es2030, ES2015") == ["javascript"]
+    # Each yearly spelling counts once, next to the older forms.
+    assert matcher.skill_mentions(
+        "ES2024, ES2025 and ECMAScript", ["javascript"]
+    ) == {"javascript": 3}
+    assert matcher.skill_mentions("ES2025 ES2026", ["javascript"]) == {
+        "javascript": 2
+    }
+    # Both directions, profile side included.
+    assert matcher.match(["es2025"], ["javascript"])["score"] == 100
+    assert matcher.match(["javascript"], ["ES2026"])["score"] == 100
+    # The pattern stays sane: editions before the yearly naming
+    # started, far-future years, and lookalikes are not javascript.
+    assert matcher.extract_required_skills("ES2014") == []
+    assert matcher.extract_required_skills("ES2100") == []
+    assert matcher.extract_required_skills("es9999 es20255 es25") == []
+    assert matcher.match(["es2100"], ["javascript"])["score"] == 0
+
+
+def test_mongo_db_elastic_search_power_shell_split_spellings_extract():
+    # "Mongo DB", "Elastic Search" and "Power Shell" extracted
+    # nothing, hyphenated forms included, so postings written that
+    # way scored as asking for none of the three and a profile
+    # listing the split spelling scored 0, even though the fused
+    # forms ("mongodb", "elasticsearch", "powershell") resolve.
+    found = matcher.extract_required_skills(
+        "Mongo DB, Elastic Search and Power Shell experience."
+    )
+    assert found == ["elasticsearch", "mongodb", "powershell"]
+    assert matcher.extract_required_skills(
+        "mongo-db, elastic-search, power-shell"
+    ) == ["elasticsearch", "mongodb", "powershell"]
+    # Each spelling counts once, hyphenated forms included.
+    assert matcher.skill_mentions(
+        "mongodb, Mongo DB and mongo-db", ["mongodb"]
+    ) == {"mongodb": 3}
+    assert matcher.skill_mentions(
+        "elasticsearch, Elastic Search and elastic-search",
+        ["elasticsearch"],
+    ) == {"elasticsearch": 3}
+    assert matcher.skill_mentions(
+        "powershell, Power Shell and power-shell", ["powershell"]
+    ) == {"powershell": 3}
+    # Both directions, hyphenated profile spellings included.
+    assert matcher.match(["mongo db"], ["mongodb"])["score"] == 100
+    assert matcher.match(["mongo-db"], ["mongodb"])["score"] == 100
+    assert matcher.match(["mongodb"], ["Mongo DB"])["score"] == 100
+    assert matcher.match(["elastic search"], ["elasticsearch"])["score"] == 100
+    assert matcher.match(["elastic-search"], ["elasticsearch"])["score"] == 100
+    assert matcher.match(["power shell"], ["powershell"])["score"] == 100
+    assert matcher.match(["power-shell"], ["powershell"])["score"] == 100
+    assert matcher.match(["powershell"], ["Power Shell"])["score"] == 100
+
+
+def test_java_script_and_type_script_split_spellings_extract():
+    # "Type Script" extracted nothing and "Java Script" extracted
+    # java — the wrong language — so a posting written that way
+    # scored a Java profile as a fit and a JavaScript profile as a
+    # miss. The fused forms resolve, the split ones never did.
+    found = matcher.extract_required_skills(
+        "Java Script and Type Script experience."
+    )
+    assert found == ["javascript", "typescript"]
+    assert matcher.extract_required_skills(
+        "java-script, type-script"
+    ) == ["javascript", "typescript"]
+    # The "java" inside "Java Script" is not a separate Java
+    # requirement, but a standalone Java next to it still counts.
+    assert matcher.extract_required_skills("Java Script and Java") == [
+        "java", "javascript",
+    ]
+    assert matcher.skill_mentions("Java Script", ["java", "javascript"]) == {
+        "java": 0, "javascript": 1,
+    }
+    assert matcher.skill_mentions(
+        "JavaScript, Java Script and java-script", ["javascript"]
+    ) == {"javascript": 3}
+    assert matcher.skill_mentions(
+        "TypeScript, Type Script and type-script", ["typescript"]
+    ) == {"typescript": 3}
+    # Both directions, hyphenated profile spellings included.
+    assert matcher.match(["java script"], ["javascript"])["score"] == 100
+    assert matcher.match(["java-script"], ["javascript"])["score"] == 100
+    assert matcher.match(["javascript"], ["Java Script"])["score"] == 100
+    assert matcher.match(["java"], ["Java Script"])["score"] == 0
+    assert matcher.match(["type script"], ["typescript"])["score"] == 100
+    assert matcher.match(["type-script"], ["typescript"])["score"] == 100
+    assert matcher.match(["typescript"], ["Type Script"])["score"] == 100
