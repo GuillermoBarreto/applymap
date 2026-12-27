@@ -1257,3 +1257,31 @@ def test_postgre_sql_and_my_sql_split_spellings_extract():
     assert matcher.match(["my-sql"], ["mysql"])["score"] == 100
     assert matcher.match(["mysql"], ["My SQL"])["score"] == 100
     assert matcher.match(["sql"], ["My SQL"])["score"] == 0
+
+
+def test_nest_js_split_spelling_extracts_nestjs():
+    # "Nest JS" extracted javascript (the bare js alias), so a
+    # posting written that way scored a JavaScript profile as a
+    # fit and a nestjs profile as a miss. The fused "NestJS"
+    # already resolved.
+    assert matcher.extract_required_skills(
+        "Nest JS experience."
+    ) == ["nestjs"]
+    assert matcher.extract_required_skills("nest-js") == ["nestjs"]
+    # The "JS" in "Nest JS" is not a separate JavaScript
+    # requirement, but a standalone JavaScript next to it counts.
+    assert matcher.extract_required_skills(
+        "Nest JS and JavaScript"
+    ) == ["javascript", "nestjs"]
+    assert matcher.skill_mentions(
+        "Nest JS", ["javascript", "nestjs"]
+    ) == {"javascript": 0, "nestjs": 1}
+    assert matcher.skill_mentions(
+        "NestJS, Nest JS and nest-js", ["nestjs"]
+    ) == {"nestjs": 3}
+    assert matcher.extract_required_skills("Nest JS.") == ["nestjs"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["nest js"], ["nestjs"])["score"] == 100
+    assert matcher.match(["nest-js"], ["nestjs"])["score"] == 100
+    assert matcher.match(["nestjs"], ["Nest JS"])["score"] == 100
+    assert matcher.match(["javascript"], ["Nest JS"])["score"] == 0

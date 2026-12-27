@@ -180,6 +180,10 @@ SKILL_ALIASES = {
     "postgre-sql": "postgresql",
     "my sql": "mysql",
     "my-sql": "mysql",
+    # "Nest JS" extracted javascript through the bare js alias;
+    # it names the framework, like "Next JS" names nextjs.
+    "nest js": "nestjs",
+    "nest-js": "nestjs",
     # Dotted framework spellings: the tokenizer keeps "react.js" as one
     # token, so it never matched the bare "react" token before.
     "react.js": "react",
@@ -411,7 +415,8 @@ def _phrase_in_text(phrase: str, lowered: str) -> bool:
 # GitHub — Actions is a feature of GitHub, not a separate tool.)
 _COMPONENT_ABSORBED_BY = {
     "react": ("react native", "react-native", "reactnative"),
-    "javascript": ("next js", "node js", "vue js", "react js", "angular js"),
+    "javascript": ("next js", "node js", "vue js", "react js", "angular js",
+                   "nest js"),
     "apache": ("apache spark", "apache kafka", "apache airflow",
                "apache hadoop"),
     # The "java" in "Java Script" names JavaScript, not Java: a
