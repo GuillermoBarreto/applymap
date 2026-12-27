@@ -184,6 +184,11 @@ SKILL_ALIASES = {
     # it names the framework, like "Next JS" names nextjs.
     "nest js": "nestjs",
     "nest-js": "nestjs",
+    # Same shape, one framework over: "Express JS" extracted
+    # express plus javascript, and fused "ExpressJS" nothing.
+    "express js": "express",
+    "express-js": "express",
+    "expressjs": "express",
     # Dotted framework spellings: the tokenizer keeps "react.js" as one
     # token, so it never matched the bare "react" token before.
     "react.js": "react",
@@ -416,7 +421,7 @@ def _phrase_in_text(phrase: str, lowered: str) -> bool:
 _COMPONENT_ABSORBED_BY = {
     "react": ("react native", "react-native", "reactnative"),
     "javascript": ("next js", "node js", "vue js", "react js", "angular js",
-                   "nest js"),
+                   "nest js", "express js"),
     "apache": ("apache spark", "apache kafka", "apache airflow",
                "apache hadoop"),
     # The "java" in "Java Script" names JavaScript, not Java: a

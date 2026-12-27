@@ -1285,3 +1285,33 @@ def test_nest_js_split_spelling_extracts_nestjs():
     assert matcher.match(["nest-js"], ["nestjs"])["score"] == 100
     assert matcher.match(["nestjs"], ["Nest JS"])["score"] == 100
     assert matcher.match(["javascript"], ["Nest JS"])["score"] == 0
+
+
+def test_express_js_split_and_fused_spellings_extract_express():
+    # "Express JS" extracted express + javascript (the bare js
+    # alias) and fused "ExpressJS" extracted nothing, so a
+    # posting written either way scored an express profile as a
+    # miss and a javascript profile as a fit.
+    assert matcher.extract_required_skills(
+        "Express JS experience."
+    ) == ["express"]
+    assert matcher.extract_required_skills("express-js") == ["express"]
+    assert matcher.extract_required_skills("ExpressJS") == ["express"]
+    # The "JS" in "Express JS" is not a separate JavaScript
+    # requirement, but a standalone JavaScript next to it counts.
+    assert matcher.extract_required_skills(
+        "Express JS and JavaScript"
+    ) == ["express", "javascript"]
+    assert matcher.skill_mentions(
+        "Express JS", ["javascript", "express"]
+    ) == {"javascript": 0, "express": 1}
+    assert matcher.skill_mentions(
+        "Express, Express JS, express-js and ExpressJS", ["express"]
+    ) == {"express": 4}
+    assert matcher.extract_required_skills("Express JS.") == ["express"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["express js"], ["express"])["score"] == 100
+    assert matcher.match(["express-js"], ["express"])["score"] == 100
+    assert matcher.match(["expressjs"], ["express"])["score"] == 100
+    assert matcher.match(["express"], ["Express JS"])["score"] == 100
+    assert matcher.match(["javascript"], ["Express JS"])["score"] == 0
