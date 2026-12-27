@@ -249,6 +249,9 @@ SKILL_ALIASES = {
     # Space spelling: "Cloud Formation" in a posting is two words,
     # the token is one.
     "cloud formation": "cloudformation",
+    # Same split shape: "Cloud Watch" extracted nothing.
+    "cloud watch": "cloudwatch",
+    "cloud-watch": "cloudwatch",
     # .NET spellings: "ASP.NET" is one token, "dotnet" is one token,
     # and "Dot Net" is two words — all the same stack as ".NET".
     # The space spellings "ASP NET" and "C Sharp" extracted nothing

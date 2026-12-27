@@ -1378,3 +1378,21 @@ def test_sql_lite_split_spelling_extracts_sqlite():
     assert matcher.match(["sql-lite"], ["sqlite"])["score"] == 100
     assert matcher.match(["sqlite"], ["SQL Lite"])["score"] == 100
     assert matcher.match(["sql"], ["SQL Lite"])["score"] == 0
+
+
+def test_cloud_watch_split_spelling_extracts_cloudwatch():
+    # "Cloud Watch" extracted nothing, so an AWS posting written
+    # that way never asked for cloudwatch and a cloudwatch
+    # profile scored a miss. The fused spelling already resolved.
+    assert matcher.extract_required_skills(
+        "Cloud Watch experience."
+    ) == ["cloudwatch"]
+    assert matcher.extract_required_skills("cloud-watch") == ["cloudwatch"]
+    assert matcher.skill_mentions(
+        "CloudWatch, Cloud Watch and cloud-watch", ["cloudwatch"]
+    ) == {"cloudwatch": 3}
+    assert matcher.extract_required_skills("Cloud Watch.") == ["cloudwatch"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["cloud watch"], ["cloudwatch"])["score"] == 100
+    assert matcher.match(["cloud-watch"], ["cloudwatch"])["score"] == 100
+    assert matcher.match(["cloudwatch"], ["Cloud Watch"])["score"] == 100
