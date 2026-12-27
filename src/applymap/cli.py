@@ -782,10 +782,17 @@ def _most_missing_skills(entries: list, limit: int = 5) -> list:
     written before missing_skills existed carry none and are skipped.
     Case doesn't split a skill: a hand-edited "Python" and the matcher's
     "python" are one missing skill, not two entries with half the count.
+    Aliases and versions don't split one either: "k8s" in one record
+    and "kubernetes" in another (or "python3" next to "python") are
+    the same missing skill, so they count under the matcher's
+    canonical name — match_key, the same folding check-profile uses
+    for duplicate skills. A skill outside the vocabulary keeps its
+    folded spelling.
     """
     counts: dict = {}
     for e in entries:
-        for skill in {s.lower() for s in _as_skill_list(e.get("missing_skills"))}:
+        for skill in {matcher.match_key(s)
+                      for s in _as_skill_list(e.get("missing_skills"))}:
             counts[skill] = counts.get(skill, 0) + 1
     ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
     return [{"skill": skill, "count": count}
