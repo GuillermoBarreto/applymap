@@ -1351,3 +1351,30 @@ def test_big_query_split_spelling_extracts_bigquery():
     assert matcher.match(["big query"], ["bigquery"])["score"] == 100
     assert matcher.match(["big-query"], ["bigquery"])["score"] == 100
     assert matcher.match(["bigquery"], ["Big Query"])["score"] == 100
+
+
+def test_sql_lite_split_spelling_extracts_sqlite():
+    # "SQL Lite" extracted sql only, so a posting naming the
+    # embedded database scored a generic-SQL profile as a fit
+    # and a sqlite profile as a miss.
+    assert matcher.extract_required_skills(
+        "SQL Lite experience."
+    ) == ["sqlite"]
+    assert matcher.extract_required_skills("sql-lite") == ["sqlite"]
+    # The "sql" in the name is not a separate SQL requirement,
+    # but a standalone SQL next to it still counts.
+    assert matcher.extract_required_skills("SQL Lite and SQL") == [
+        "sql", "sqlite",
+    ]
+    assert matcher.skill_mentions(
+        "SQL Lite", ["sql", "sqlite"]
+    ) == {"sql": 0, "sqlite": 1}
+    assert matcher.skill_mentions(
+        "SQLite, SQL Lite and sql-lite", ["sqlite"]
+    ) == {"sqlite": 3}
+    assert matcher.extract_required_skills("SQL Lite.") == ["sqlite"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["sql lite"], ["sqlite"])["score"] == 100
+    assert matcher.match(["sql-lite"], ["sqlite"])["score"] == 100
+    assert matcher.match(["sqlite"], ["SQL Lite"])["score"] == 100
+    assert matcher.match(["sql"], ["SQL Lite"])["score"] == 0

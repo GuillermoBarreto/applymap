@@ -186,6 +186,10 @@ SKILL_ALIASES = {
     "postgre-sql": "postgresql",
     "my sql": "mysql",
     "my-sql": "mysql",
+    # "SQL Lite" extracted sql, never sqlite (absorbed entry
+    # below covers the sql half).
+    "sql lite": "sqlite",
+    "sql-lite": "sqlite",
     # "Nest JS" extracted javascript through the bare js alias;
     # it names the framework, like "Next JS" names nextjs.
     "nest js": "nestjs",
@@ -440,7 +444,7 @@ _COMPONENT_ABSORBED_BY = {
     "ci/cd": ("circle ci",),
     # The "sql" in "Postgre SQL" / "My SQL" names the database,
     # not a separate generic-SQL requirement.
-    "sql": ("postgre sql", "my sql"),
+    "sql": ("postgre sql", "my sql", "sql lite"),
 }
 
 
