@@ -1085,3 +1085,39 @@ def test_mongo_db_elastic_search_power_shell_split_spellings_extract():
     assert matcher.match(["power shell"], ["powershell"])["score"] == 100
     assert matcher.match(["power-shell"], ["powershell"])["score"] == 100
     assert matcher.match(["powershell"], ["Power Shell"])["score"] == 100
+
+
+def test_java_script_and_type_script_split_spellings_extract():
+    # "Type Script" extracted nothing and "Java Script" extracted
+    # java — the wrong language — so a posting written that way
+    # scored a Java profile as a fit and a JavaScript profile as a
+    # miss. The fused forms resolve, the split ones never did.
+    found = matcher.extract_required_skills(
+        "Java Script and Type Script experience."
+    )
+    assert found == ["javascript", "typescript"]
+    assert matcher.extract_required_skills(
+        "java-script, type-script"
+    ) == ["javascript", "typescript"]
+    # The "java" inside "Java Script" is not a separate Java
+    # requirement, but a standalone Java next to it still counts.
+    assert matcher.extract_required_skills("Java Script and Java") == [
+        "java", "javascript",
+    ]
+    assert matcher.skill_mentions("Java Script", ["java", "javascript"]) == {
+        "java": 0, "javascript": 1,
+    }
+    assert matcher.skill_mentions(
+        "JavaScript, Java Script and java-script", ["javascript"]
+    ) == {"javascript": 3}
+    assert matcher.skill_mentions(
+        "TypeScript, Type Script and type-script", ["typescript"]
+    ) == {"typescript": 3}
+    # Both directions, hyphenated profile spellings included.
+    assert matcher.match(["java script"], ["javascript"])["score"] == 100
+    assert matcher.match(["java-script"], ["javascript"])["score"] == 100
+    assert matcher.match(["javascript"], ["Java Script"])["score"] == 100
+    assert matcher.match(["java"], ["Java Script"])["score"] == 0
+    assert matcher.match(["type script"], ["typescript"])["score"] == 100
+    assert matcher.match(["type-script"], ["typescript"])["score"] == 100
+    assert matcher.match(["typescript"], ["Type Script"])["score"] == 100

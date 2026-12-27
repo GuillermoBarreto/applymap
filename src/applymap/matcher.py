@@ -148,6 +148,14 @@ SKILL_ALIASES = {
     "elastic-search": "elasticsearch",
     "power shell": "powershell",
     "power-shell": "powershell",
+    # Split spellings of the two script languages: "Type Script"
+    # extracted nothing and "Java Script" extracted java, the
+    # wrong language entirely (see _COMPONENT_ABSORBED_BY for the
+    # java half). Hyphenated aliases cover profile listings.
+    "java script": "javascript",
+    "java-script": "javascript",
+    "type script": "typescript",
+    "type-script": "typescript",
     # Dotted framework spellings: the tokenizer keeps "react.js" as one
     # token, so it never matched the bare "react" token before.
     "react.js": "react",
@@ -382,6 +390,9 @@ _COMPONENT_ABSORBED_BY = {
     "javascript": ("next js", "node js", "vue js", "react js", "angular js"),
     "apache": ("apache spark", "apache kafka", "apache airflow",
                "apache hadoop"),
+    # The "java" in "Java Script" names JavaScript, not Java: a
+    # posting asking for the split spelling is not asking for both.
+    "java": ("java script",),
 }
 
 
@@ -412,6 +423,14 @@ def _has_standalone_occurrence(lowered: str, skill: str, spans) -> bool:
     """
     forms = [f for f in SKILL_TOKENS | set(SKILL_ALIASES)
              if canonicalize(f) == skill]
+    # A multi-word form ("java script" for javascript) never shows
+    # up as a single token below, so check its phrase occurrences
+    # directly: one outside the absorbed spans is standalone.
+    for form in forms:
+        if " " in form or "/" in form or "." in form:
+            if any(not _covered(m.span(), spans)
+                   for m in _phrase_pattern(form).finditer(lowered)):
+                return True
     for match in re.finditer(r"[a-z0-9][a-z0-9+#./\-]*", lowered):
         token = match.group(0).rstrip(".")
         span = match.span()
