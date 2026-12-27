@@ -1333,3 +1333,21 @@ def test_dynamo_db_split_spelling_extracts_dynamodb():
     assert matcher.match(["dynamo db"], ["dynamodb"])["score"] == 100
     assert matcher.match(["dynamo-db"], ["dynamodb"])["score"] == 100
     assert matcher.match(["dynamodb"], ["Dynamo DB"])["score"] == 100
+
+
+def test_big_query_split_spelling_extracts_bigquery():
+    # "Big Query" extracted nothing, so a data posting written
+    # that way never asked for bigquery and a bigquery profile
+    # scored a miss. The fused spelling already resolved.
+    assert matcher.extract_required_skills(
+        "Big Query experience."
+    ) == ["bigquery"]
+    assert matcher.extract_required_skills("big-query") == ["bigquery"]
+    assert matcher.skill_mentions(
+        "BigQuery, Big Query and big-query", ["bigquery"]
+    ) == {"bigquery": 3}
+    assert matcher.extract_required_skills("Big Query.") == ["bigquery"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["big query"], ["bigquery"])["score"] == 100
+    assert matcher.match(["big-query"], ["bigquery"])["score"] == 100
+    assert matcher.match(["bigquery"], ["Big Query"])["score"] == 100

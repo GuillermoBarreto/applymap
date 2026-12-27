@@ -147,6 +147,9 @@ SKILL_ALIASES = {
     # Same split shape: "Dynamo DB" extracted nothing.
     "dynamo db": "dynamodb",
     "dynamo-db": "dynamodb",
+    # And "Big Query" extracted nothing either.
+    "big query": "bigquery",
+    "big-query": "bigquery",
     "elastic search": "elasticsearch",
     "elastic-search": "elasticsearch",
     "power shell": "powershell",
