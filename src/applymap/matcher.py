@@ -167,6 +167,23 @@ SKILL_ALIASES = {
     "git-hub-actions": "github actions",
     "circle ci": "circleci",
     "circle-ci": "circleci",
+    # Same split shape for the other two hosts: "Git Lab"
+    # extracted git and "Bit Bucket" extracted nothing.
+    "git lab": "gitlab",
+    "git-lab": "gitlab",
+    "bit bucket": "bitbucket",
+    "bit-bucket": "bitbucket",
+    # Split database names: "Postgre SQL" and "My SQL" both
+    # extracted sql, never the database itself (see
+    # _COMPONENT_ABSORBED_BY for the sql half).
+    "postgre sql": "postgresql",
+    "postgre-sql": "postgresql",
+    "my sql": "mysql",
+    "my-sql": "mysql",
+    # "Nest JS" extracted javascript through the bare js alias;
+    # it names the framework, like "Next JS" names nextjs.
+    "nest js": "nestjs",
+    "nest-js": "nestjs",
     # Dotted framework spellings: the tokenizer keeps "react.js" as one
     # token, so it never matched the bare "react" token before.
     "react.js": "react",
@@ -398,7 +415,8 @@ def _phrase_in_text(phrase: str, lowered: str) -> bool:
 # GitHub — Actions is a feature of GitHub, not a separate tool.)
 _COMPONENT_ABSORBED_BY = {
     "react": ("react native", "react-native", "reactnative"),
-    "javascript": ("next js", "node js", "vue js", "react js", "angular js"),
+    "javascript": ("next js", "node js", "vue js", "react js", "angular js",
+                   "nest js"),
     "apache": ("apache spark", "apache kafka", "apache airflow",
                "apache hadoop"),
     # The "java" in "Java Script" names JavaScript, not Java: a
@@ -407,8 +425,11 @@ _COMPONENT_ABSORBED_BY = {
     # Same shape: the "git" in "Git Hub" names GitHub, not Git,
     # and the "CI" in "Circle CI" names CircleCI, not generic
     # CI/CD practice.
-    "git": ("git hub",),
+    "git": ("git hub", "git lab"),
     "ci/cd": ("circle ci",),
+    # The "sql" in "Postgre SQL" / "My SQL" names the database,
+    # not a separate generic-SQL requirement.
+    "sql": ("postgre sql", "my sql"),
 }
 
 

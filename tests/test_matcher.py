@@ -1177,3 +1177,111 @@ def test_git_hub_and_circle_ci_split_spellings_extract():
     assert matcher.match(["circle-ci"], ["circleci"])["score"] == 100
     assert matcher.match(["circleci"], ["Circle CI"])["score"] == 100
     assert matcher.match(["ci/cd"], ["Circle CI"])["score"] == 0
+
+
+def test_git_lab_and_bit_bucket_split_spellings_extract():
+    # "Git Lab" extracted git and "Bit Bucket" extracted nothing,
+    # so postings written that way scored a git profile as a fit
+    # and a gitlab / bitbucket profile as a miss.
+    found = matcher.extract_required_skills(
+        "Git Lab and Bit Bucket experience."
+    )
+    assert found == ["bitbucket", "gitlab"]
+    assert matcher.extract_required_skills(
+        "git-lab, bit-bucket"
+    ) == ["bitbucket", "gitlab"]
+    # The "git" in "Git Lab" is not a separate Git requirement,
+    # but a standalone Git next to it still counts.
+    assert matcher.extract_required_skills("Git Lab and Git") == [
+        "git", "gitlab",
+    ]
+    assert matcher.skill_mentions("Git Lab", ["git", "gitlab"]) == {
+        "git": 0, "gitlab": 1,
+    }
+    assert matcher.skill_mentions(
+        "GitLab, Git Lab and git-lab", ["gitlab"]
+    ) == {"gitlab": 3}
+    assert matcher.skill_mentions(
+        "Bitbucket, Bit Bucket and bit-bucket", ["bitbucket"]
+    ) == {"bitbucket": 3}
+    assert matcher.extract_required_skills("Git Lab.") == ["gitlab"]
+    # Both directions, hyphenated profile spellings included.
+    assert matcher.match(["git lab"], ["gitlab"])["score"] == 100
+    assert matcher.match(["git-lab"], ["gitlab"])["score"] == 100
+    assert matcher.match(["gitlab"], ["Git Lab"])["score"] == 100
+    assert matcher.match(["git"], ["Git Lab"])["score"] == 0
+    assert matcher.match(["bit bucket"], ["bitbucket"])["score"] == 100
+    assert matcher.match(["bit-bucket"], ["bitbucket"])["score"] == 100
+    assert matcher.match(["bitbucket"], ["Bit Bucket"])["score"] == 100
+
+
+def test_postgre_sql_and_my_sql_split_spellings_extract():
+    # "Postgre SQL" and "My SQL" both extracted sql only, so a
+    # posting naming either database scored a generic-SQL profile
+    # as a fit and a postgresql / mysql profile as a miss.
+    found = matcher.extract_required_skills(
+        "Postgre SQL and My SQL experience."
+    )
+    assert found == ["mysql", "postgresql"]
+    assert matcher.extract_required_skills(
+        "postgre-sql, my-sql"
+    ) == ["mysql", "postgresql"]
+    # The "sql" in either name is not a separate SQL requirement,
+    # but a standalone SQL next to them still counts.
+    assert matcher.extract_required_skills("Postgre SQL and SQL") == [
+        "postgresql", "sql",
+    ]
+    assert matcher.extract_required_skills("My SQL and SQL") == [
+        "mysql", "sql",
+    ]
+    assert matcher.skill_mentions(
+        "Postgre SQL", ["sql", "postgresql"]
+    ) == {"sql": 0, "postgresql": 1}
+    assert matcher.skill_mentions("My SQL", ["sql", "mysql"]) == {
+        "sql": 0, "mysql": 1,
+    }
+    assert matcher.skill_mentions(
+        "PostgreSQL, Postgre SQL and postgre-sql", ["postgresql"]
+    ) == {"postgresql": 3}
+    assert matcher.skill_mentions(
+        "MySQL, My SQL and my-sql", ["mysql"]
+    ) == {"mysql": 3}
+    assert matcher.extract_required_skills("Postgre SQL.") == ["postgresql"]
+    assert matcher.extract_required_skills("My SQL.") == ["mysql"]
+    # Both directions, hyphenated profile spellings included.
+    assert matcher.match(["postgre sql"], ["postgresql"])["score"] == 100
+    assert matcher.match(["postgre-sql"], ["postgresql"])["score"] == 100
+    assert matcher.match(["postgresql"], ["Postgre SQL"])["score"] == 100
+    assert matcher.match(["sql"], ["Postgre SQL"])["score"] == 0
+    assert matcher.match(["my sql"], ["mysql"])["score"] == 100
+    assert matcher.match(["my-sql"], ["mysql"])["score"] == 100
+    assert matcher.match(["mysql"], ["My SQL"])["score"] == 100
+    assert matcher.match(["sql"], ["My SQL"])["score"] == 0
+
+
+def test_nest_js_split_spelling_extracts_nestjs():
+    # "Nest JS" extracted javascript (the bare js alias), so a
+    # posting written that way scored a JavaScript profile as a
+    # fit and a nestjs profile as a miss. The fused "NestJS"
+    # already resolved.
+    assert matcher.extract_required_skills(
+        "Nest JS experience."
+    ) == ["nestjs"]
+    assert matcher.extract_required_skills("nest-js") == ["nestjs"]
+    # The "JS" in "Nest JS" is not a separate JavaScript
+    # requirement, but a standalone JavaScript next to it counts.
+    assert matcher.extract_required_skills(
+        "Nest JS and JavaScript"
+    ) == ["javascript", "nestjs"]
+    assert matcher.skill_mentions(
+        "Nest JS", ["javascript", "nestjs"]
+    ) == {"javascript": 0, "nestjs": 1}
+    assert matcher.skill_mentions(
+        "NestJS, Nest JS and nest-js", ["nestjs"]
+    ) == {"nestjs": 3}
+    assert matcher.extract_required_skills("Nest JS.") == ["nestjs"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["nest js"], ["nestjs"])["score"] == 100
+    assert matcher.match(["nest-js"], ["nestjs"])["score"] == 100
+    assert matcher.match(["nestjs"], ["Nest JS"])["score"] == 100
+    assert matcher.match(["javascript"], ["Nest JS"])["score"] == 0
