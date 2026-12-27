@@ -220,6 +220,9 @@ SKILL_ALIASES = {
     # skills, and a profile listing them never resolved either.
     "apache spark": "spark",
     "apache-spark": "spark",
+    # Split spelling: "Data Bricks" extracted nothing.
+    "data bricks": "databricks",
+    "data-bricks": "databricks",
     "powerbi": "power bi",
     "power-bi": "power bi",
     # Fused spellings common in postings: "SpringBoot" and

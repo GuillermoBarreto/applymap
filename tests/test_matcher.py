@@ -1414,3 +1414,21 @@ def test_open_search_split_spelling_extracts_opensearch():
     assert matcher.match(["open search"], ["opensearch"])["score"] == 100
     assert matcher.match(["open-search"], ["opensearch"])["score"] == 100
     assert matcher.match(["opensearch"], ["Open Search"])["score"] == 100
+
+
+def test_data_bricks_split_spelling_extracts_databricks():
+    # "Data Bricks" extracted nothing, so a data posting
+    # written that way never asked for databricks and a
+    # databricks profile scored a miss. Fused already resolved.
+    assert matcher.extract_required_skills(
+        "Data Bricks experience."
+    ) == ["databricks"]
+    assert matcher.extract_required_skills("data-bricks") == ["databricks"]
+    assert matcher.skill_mentions(
+        "Databricks, Data Bricks and data-bricks", ["databricks"]
+    ) == {"databricks": 3}
+    assert matcher.extract_required_skills("Data Bricks.") == ["databricks"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["data bricks"], ["databricks"])["score"] == 100
+    assert matcher.match(["data-bricks"], ["databricks"])["score"] == 100
+    assert matcher.match(["databricks"], ["Data Bricks"])["score"] == 100
