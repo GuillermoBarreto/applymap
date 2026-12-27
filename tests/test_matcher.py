@@ -1285,3 +1285,96 @@ def test_nest_js_split_spelling_extracts_nestjs():
     assert matcher.match(["nest-js"], ["nestjs"])["score"] == 100
     assert matcher.match(["nestjs"], ["Nest JS"])["score"] == 100
     assert matcher.match(["javascript"], ["Nest JS"])["score"] == 0
+
+
+def test_express_js_split_and_fused_spellings_extract_express():
+    # "Express JS" extracted express + javascript (the bare js
+    # alias) and fused "ExpressJS" extracted nothing, so a
+    # posting written either way scored an express profile as a
+    # miss and a javascript profile as a fit.
+    assert matcher.extract_required_skills(
+        "Express JS experience."
+    ) == ["express"]
+    assert matcher.extract_required_skills("express-js") == ["express"]
+    assert matcher.extract_required_skills("ExpressJS") == ["express"]
+    # The "JS" in "Express JS" is not a separate JavaScript
+    # requirement, but a standalone JavaScript next to it counts.
+    assert matcher.extract_required_skills(
+        "Express JS and JavaScript"
+    ) == ["express", "javascript"]
+    assert matcher.skill_mentions(
+        "Express JS", ["javascript", "express"]
+    ) == {"javascript": 0, "express": 1}
+    assert matcher.skill_mentions(
+        "Express, Express JS, express-js and ExpressJS", ["express"]
+    ) == {"express": 4}
+    assert matcher.extract_required_skills("Express JS.") == ["express"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["express js"], ["express"])["score"] == 100
+    assert matcher.match(["express-js"], ["express"])["score"] == 100
+    assert matcher.match(["expressjs"], ["express"])["score"] == 100
+    assert matcher.match(["express"], ["Express JS"])["score"] == 100
+    assert matcher.match(["javascript"], ["Express JS"])["score"] == 0
+
+
+def test_dynamo_db_split_spelling_extracts_dynamodb():
+    # "Dynamo DB" extracted nothing, so a posting written that
+    # way asked for no skills and a dynamodb profile scored a
+    # miss. The fused "DynamoDB" already resolved.
+    assert matcher.extract_required_skills(
+        "Dynamo DB experience."
+    ) == ["dynamodb"]
+    assert matcher.extract_required_skills("dynamo-db") == ["dynamodb"]
+    assert matcher.skill_mentions(
+        "DynamoDB, Dynamo DB and dynamo-db", ["dynamodb"]
+    ) == {"dynamodb": 3}
+    assert matcher.extract_required_skills("Dynamo DB.") == ["dynamodb"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["dynamo db"], ["dynamodb"])["score"] == 100
+    assert matcher.match(["dynamo-db"], ["dynamodb"])["score"] == 100
+    assert matcher.match(["dynamodb"], ["Dynamo DB"])["score"] == 100
+
+
+def test_big_query_split_spelling_extracts_bigquery():
+    # "Big Query" extracted nothing, so a data posting written
+    # that way never asked for bigquery and a bigquery profile
+    # scored a miss. The fused spelling already resolved.
+    assert matcher.extract_required_skills(
+        "Big Query experience."
+    ) == ["bigquery"]
+    assert matcher.extract_required_skills("big-query") == ["bigquery"]
+    assert matcher.skill_mentions(
+        "BigQuery, Big Query and big-query", ["bigquery"]
+    ) == {"bigquery": 3}
+    assert matcher.extract_required_skills("Big Query.") == ["bigquery"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["big query"], ["bigquery"])["score"] == 100
+    assert matcher.match(["big-query"], ["bigquery"])["score"] == 100
+    assert matcher.match(["bigquery"], ["Big Query"])["score"] == 100
+
+
+def test_sql_lite_split_spelling_extracts_sqlite():
+    # "SQL Lite" extracted sql only, so a posting naming the
+    # embedded database scored a generic-SQL profile as a fit
+    # and a sqlite profile as a miss.
+    assert matcher.extract_required_skills(
+        "SQL Lite experience."
+    ) == ["sqlite"]
+    assert matcher.extract_required_skills("sql-lite") == ["sqlite"]
+    # The "sql" in the name is not a separate SQL requirement,
+    # but a standalone SQL next to it still counts.
+    assert matcher.extract_required_skills("SQL Lite and SQL") == [
+        "sql", "sqlite",
+    ]
+    assert matcher.skill_mentions(
+        "SQL Lite", ["sql", "sqlite"]
+    ) == {"sql": 0, "sqlite": 1}
+    assert matcher.skill_mentions(
+        "SQLite, SQL Lite and sql-lite", ["sqlite"]
+    ) == {"sqlite": 3}
+    assert matcher.extract_required_skills("SQL Lite.") == ["sqlite"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["sql lite"], ["sqlite"])["score"] == 100
+    assert matcher.match(["sql-lite"], ["sqlite"])["score"] == 100
+    assert matcher.match(["sqlite"], ["SQL Lite"])["score"] == 100
+    assert matcher.match(["sql"], ["SQL Lite"])["score"] == 0

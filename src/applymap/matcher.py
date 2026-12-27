@@ -144,6 +144,12 @@ SKILL_ALIASES = {
     # hyphenated aliases cover a profile listing them.
     "mongo db": "mongodb",
     "mongo-db": "mongodb",
+    # Same split shape: "Dynamo DB" extracted nothing.
+    "dynamo db": "dynamodb",
+    "dynamo-db": "dynamodb",
+    # And "Big Query" extracted nothing either.
+    "big query": "bigquery",
+    "big-query": "bigquery",
     "elastic search": "elasticsearch",
     "elastic-search": "elasticsearch",
     "power shell": "powershell",
@@ -180,10 +186,19 @@ SKILL_ALIASES = {
     "postgre-sql": "postgresql",
     "my sql": "mysql",
     "my-sql": "mysql",
+    # "SQL Lite" extracted sql, never sqlite (absorbed entry
+    # below covers the sql half).
+    "sql lite": "sqlite",
+    "sql-lite": "sqlite",
     # "Nest JS" extracted javascript through the bare js alias;
     # it names the framework, like "Next JS" names nextjs.
     "nest js": "nestjs",
     "nest-js": "nestjs",
+    # Same shape, one framework over: "Express JS" extracted
+    # express plus javascript, and fused "ExpressJS" nothing.
+    "express js": "express",
+    "express-js": "express",
+    "expressjs": "express",
     # Dotted framework spellings: the tokenizer keeps "react.js" as one
     # token, so it never matched the bare "react" token before.
     "react.js": "react",
@@ -416,7 +431,7 @@ def _phrase_in_text(phrase: str, lowered: str) -> bool:
 _COMPONENT_ABSORBED_BY = {
     "react": ("react native", "react-native", "reactnative"),
     "javascript": ("next js", "node js", "vue js", "react js", "angular js",
-                   "nest js"),
+                   "nest js", "express js"),
     "apache": ("apache spark", "apache kafka", "apache airflow",
                "apache hadoop"),
     # The "java" in "Java Script" names JavaScript, not Java: a
@@ -429,7 +444,7 @@ _COMPONENT_ABSORBED_BY = {
     "ci/cd": ("circle ci",),
     # The "sql" in "Postgre SQL" / "My SQL" names the database,
     # not a separate generic-SQL requirement.
-    "sql": ("postgre sql", "my sql"),
+    "sql": ("postgre sql", "my sql", "sql lite"),
 }
 
 
