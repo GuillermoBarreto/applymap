@@ -1450,3 +1450,26 @@ def test_snow_flake_split_spelling_extracts_snowflake():
     assert matcher.match(["snow flake"], ["snowflake"])["score"] == 100
     assert matcher.match(["snow-flake"], ["snowflake"])["score"] == 100
     assert matcher.match(["snowflake"], ["Snow Flake"])["score"] == 100
+
+
+def test_duck_db_split_spelling_extracts_duckdb():
+    # "Duck DB" extracted nothing, so an analytics posting
+    # written that way never asked for duckdb. The fused
+    # spelling already resolved.
+    assert matcher.extract_required_skills(
+        "Duck DB experience."
+    ) == ["duckdb"]
+    assert matcher.extract_required_skills("duck-db") == ["duckdb"]
+    assert matcher.extract_required_skills("duck_db") == ["duckdb"]
+    assert matcher.skill_mentions(
+        "DuckDB, Duck DB and duck-db", ["duckdb"]
+    ) == {"duckdb": 3}
+    assert matcher.extract_required_skills("Duck DB.") == ["duckdb"]
+    # The component words on their own are not the database.
+    assert matcher.extract_required_skills("duck") == []
+    assert matcher.extract_required_skills("db") == []
+    assert matcher.extract_required_skills("Duck DB and duck") == ["duckdb"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["duck db"], ["duckdb"])["score"] == 100
+    assert matcher.match(["duck-db"], ["duckdb"])["score"] == 100
+    assert matcher.match(["duckdb"], ["Duck DB"])["score"] == 100
