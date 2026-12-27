@@ -167,6 +167,12 @@ SKILL_ALIASES = {
     "git-hub-actions": "github actions",
     "circle ci": "circleci",
     "circle-ci": "circleci",
+    # Same split shape for the other two hosts: "Git Lab"
+    # extracted git and "Bit Bucket" extracted nothing.
+    "git lab": "gitlab",
+    "git-lab": "gitlab",
+    "bit bucket": "bitbucket",
+    "bit-bucket": "bitbucket",
     # Dotted framework spellings: the tokenizer keeps "react.js" as one
     # token, so it never matched the bare "react" token before.
     "react.js": "react",
@@ -407,7 +413,7 @@ _COMPONENT_ABSORBED_BY = {
     # Same shape: the "git" in "Git Hub" names GitHub, not Git,
     # and the "CI" in "Circle CI" names CircleCI, not generic
     # CI/CD practice.
-    "git": ("git hub",),
+    "git": ("git hub", "git lab"),
     "ci/cd": ("circle ci",),
 }
 

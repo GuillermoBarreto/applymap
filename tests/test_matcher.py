@@ -1177,3 +1177,39 @@ def test_git_hub_and_circle_ci_split_spellings_extract():
     assert matcher.match(["circle-ci"], ["circleci"])["score"] == 100
     assert matcher.match(["circleci"], ["Circle CI"])["score"] == 100
     assert matcher.match(["ci/cd"], ["Circle CI"])["score"] == 0
+
+
+def test_git_lab_and_bit_bucket_split_spellings_extract():
+    # "Git Lab" extracted git and "Bit Bucket" extracted nothing,
+    # so postings written that way scored a git profile as a fit
+    # and a gitlab / bitbucket profile as a miss.
+    found = matcher.extract_required_skills(
+        "Git Lab and Bit Bucket experience."
+    )
+    assert found == ["bitbucket", "gitlab"]
+    assert matcher.extract_required_skills(
+        "git-lab, bit-bucket"
+    ) == ["bitbucket", "gitlab"]
+    # The "git" in "Git Lab" is not a separate Git requirement,
+    # but a standalone Git next to it still counts.
+    assert matcher.extract_required_skills("Git Lab and Git") == [
+        "git", "gitlab",
+    ]
+    assert matcher.skill_mentions("Git Lab", ["git", "gitlab"]) == {
+        "git": 0, "gitlab": 1,
+    }
+    assert matcher.skill_mentions(
+        "GitLab, Git Lab and git-lab", ["gitlab"]
+    ) == {"gitlab": 3}
+    assert matcher.skill_mentions(
+        "Bitbucket, Bit Bucket and bit-bucket", ["bitbucket"]
+    ) == {"bitbucket": 3}
+    assert matcher.extract_required_skills("Git Lab.") == ["gitlab"]
+    # Both directions, hyphenated profile spellings included.
+    assert matcher.match(["git lab"], ["gitlab"])["score"] == 100
+    assert matcher.match(["git-lab"], ["gitlab"])["score"] == 100
+    assert matcher.match(["gitlab"], ["Git Lab"])["score"] == 100
+    assert matcher.match(["git"], ["Git Lab"])["score"] == 0
+    assert matcher.match(["bit bucket"], ["bitbucket"])["score"] == 100
+    assert matcher.match(["bit-bucket"], ["bitbucket"])["score"] == 100
+    assert matcher.match(["bitbucket"], ["Bit Bucket"])["score"] == 100
