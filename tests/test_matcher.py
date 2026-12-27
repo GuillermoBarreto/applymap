@@ -1121,3 +1121,59 @@ def test_java_script_and_type_script_split_spellings_extract():
     assert matcher.match(["type script"], ["typescript"])["score"] == 100
     assert matcher.match(["type-script"], ["typescript"])["score"] == 100
     assert matcher.match(["typescript"], ["Type Script"])["score"] == 100
+
+
+def test_git_hub_and_circle_ci_split_spellings_extract():
+    # "Git Hub" extracted git and "Circle CI" extracted ci/cd (the
+    # bare-CI alias), so postings written that way scored a git /
+    # generic-CI profile as a fit and a github / circleci profile
+    # as a miss. The fused forms resolve, the split ones never did.
+    found = matcher.extract_required_skills(
+        "Git Hub and Circle CI experience."
+    )
+    assert found == ["circleci", "github"]
+    assert matcher.extract_required_skills(
+        "git-hub, circle-ci"
+    ) == ["circleci", "github"]
+    # The split spelling of the Actions feature names it too, the
+    # way "GitHub Actions" names github and github actions.
+    assert matcher.extract_required_skills("Git Hub Actions") == [
+        "github", "github actions",
+    ]
+    # The "git" in "Git Hub" and the "CI" in "Circle CI" are not
+    # separate requirements, but standalone mentions next to them
+    # still count.
+    assert matcher.extract_required_skills("Git Hub and Git") == [
+        "git", "github",
+    ]
+    assert matcher.extract_required_skills("Circle CI and CI/CD") == [
+        "ci/cd", "circleci",
+    ]
+    assert matcher.skill_mentions("Git Hub", ["git", "github"]) == {
+        "git": 0, "github": 1,
+    }
+    assert matcher.skill_mentions("Circle CI", ["ci/cd", "circleci"]) == {
+        "ci/cd": 0, "circleci": 1,
+    }
+    assert matcher.skill_mentions(
+        "GitHub, Git Hub and git-hub", ["github"]
+    ) == {"github": 3}
+    assert matcher.skill_mentions(
+        "CircleCI, Circle CI and circle-ci", ["circleci"]
+    ) == {"circleci": 3}
+    # Sentence-final split spellings absorb the same way: the dot
+    # is punctuation, not part of the component token.
+    assert matcher.extract_required_skills("Git Hub.") == ["github"]
+    assert matcher.extract_required_skills("Circle CI.") == ["circleci"]
+    assert matcher.skill_mentions("Circle CI.", ["ci/cd", "circleci"]) == {
+        "ci/cd": 0, "circleci": 1,
+    }
+    # Both directions, hyphenated profile spellings included.
+    assert matcher.match(["git hub"], ["github"])["score"] == 100
+    assert matcher.match(["git-hub"], ["github"])["score"] == 100
+    assert matcher.match(["github"], ["Git Hub"])["score"] == 100
+    assert matcher.match(["git"], ["Git Hub"])["score"] == 0
+    assert matcher.match(["circle ci"], ["circleci"])["score"] == 100
+    assert matcher.match(["circle-ci"], ["circleci"])["score"] == 100
+    assert matcher.match(["circleci"], ["Circle CI"])["score"] == 100
+    assert matcher.match(["ci/cd"], ["Circle CI"])["score"] == 0
