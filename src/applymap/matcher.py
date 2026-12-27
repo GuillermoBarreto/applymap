@@ -220,21 +220,27 @@ SKILL_ALIASES = {
     "ruby on rails": "rails",
     # The spec name for the language: "ECMAScript 2022" and "ES6
     # modules" extracted nothing, so those postings scored as asking
-    # for no skills at all (issue #98). The yearly spellings from
-    # ES2015 on are the same language too.
+    # for no skills at all (issue #98). The yearly spellings
+    # (ES2015, ES2025, ...) resolve by pattern in canonicalize()
+    # instead of being listed here: the list stopped at es2024, so
+    # every new edition extracted nothing until someone edited it
+    # (issue #104).
     "ecmascript": "javascript",
     "es6": "javascript",
-    "es2015": "javascript",
-    "es2016": "javascript",
-    "es2017": "javascript",
-    "es2018": "javascript",
-    "es2019": "javascript",
-    "es2020": "javascript",
-    "es2021": "javascript",
-    "es2022": "javascript",
-    "es2023": "javascript",
-    "es2024": "javascript",
 }
+
+
+# A yearly ECMAScript edition ("es2025") is javascript. Yearly
+# naming started with ES2015; the upper bound keeps lookalikes and
+# far-future years ("es2100", "es9999") from counting as a skill
+# nobody can have yet, while covering every edition a real posting
+# will name for decades.
+_ES_YEAR = re.compile(r"es(\d{4})")
+
+
+def _is_es_year_spelling(token: str) -> bool:
+    match = _ES_YEAR.fullmatch(token)
+    return match is not None and 2015 <= int(match.group(1)) <= 2099
 
 
 def canonicalize(skill: str) -> str:
@@ -249,6 +255,8 @@ def canonicalize(skill: str) -> str:
     # they stand in for ("machine_learning" is "machine learning"),
     # so those spellings resolve like the plain one.
     key = " ".join(skill.strip().lower().replace("_", " ").split())
+    if _is_es_year_spelling(key):
+        return "javascript"
     return SKILL_ALIASES.get(key, key)
 
 
@@ -398,7 +406,13 @@ def _has_standalone_occurrence(lowered: str, skill: str, spans) -> bool:
         token = match.group(0).rstrip(".")
         span = match.span()
         for part in [token, *_split_compound(token)]:
-            if (part in forms or _version_base(part) in forms) \
+            # A yearly edition is a javascript surface form too, even
+            # though the pattern spellings are not listed in forms:
+            # without this, "ES2025" alone was absorbed by the
+            # "next js" rule below and dropped from the extraction.
+            if (part in forms or _version_base(part) in forms
+                    or (skill == "javascript"
+                        and _is_es_year_spelling(part))) \
                     and not _covered(span, spans):
                 return True
     return False
@@ -429,6 +443,11 @@ def extract_required_skills(posting: str) -> List[str]:
     # Version-suffixed spellings ("Python3", "C++17") name the same skill
     # as the bare token, so they match too.
     tokens |= {base for t in tokens if (base := _version_base(t)) is not None}
+    # A yearly edition ("ES2025") is javascript by pattern, not by
+    # alias, so the scan below would never see it: expand it here
+    # the same way version suffixes expand above.
+    if any(_is_es_year_spelling(t) for t in tokens):
+        tokens.add("javascript")
     # Hyphens and underscores join the words of a multi-word skill
     # ("spring-boot", "machine_learning") the same way: phrase
     # matching reads both as spaces, so those spellings match
@@ -585,6 +604,15 @@ def skill_mentions(posting: str, required: List[str]) -> Dict[str, int]:
                     span for t, span in zip(tokens, token_spans)
                     if t == form
                 )
+        if canon == "javascript":
+            # Yearly editions resolve by pattern, so they are not in
+            # the surface forms above: count their tokens here, on
+            # their own spans, so "ES2025" is one mention the way
+            # extract_required_skills finds it.
+            spans.extend(
+                span for t, span in zip(tokens, token_spans)
+                if _is_es_year_spelling(t)
+            )
         # Merge overlapping spans, then count what remains.
         located = sorted(s for s in spans if s is not None)
         total = len(spans) - len(located)

@@ -1023,3 +1023,30 @@ def test_micro_services_and_web_sockets_split_spellings_extract():
     assert matcher.match(["web sockets"], ["websockets"])["score"] == 100
     assert matcher.match(["web-sockets"], ["websockets"])["score"] == 100
     assert matcher.match(["websockets"], ["web socket"])["score"] == 100
+
+
+def test_es_year_spellings_resolve_by_pattern():
+    # The yearly aliases stopped at es2024 (issue #104), so "ES2025
+    # modules" extracted nothing and a profile listing "es2025"
+    # scored 0, even though "ECMAScript 2025" already resolves.
+    # Yearly spellings resolve by pattern now, so next year's
+    # edition works without another alias edit.
+    assert matcher.extract_required_skills("ES2025 modules") == ["javascript"]
+    assert matcher.extract_required_skills("ES2026") == ["javascript"]
+    assert matcher.extract_required_skills("es2030, ES2015") == ["javascript"]
+    # Each yearly spelling counts once, next to the older forms.
+    assert matcher.skill_mentions(
+        "ES2024, ES2025 and ECMAScript", ["javascript"]
+    ) == {"javascript": 3}
+    assert matcher.skill_mentions("ES2025 ES2026", ["javascript"]) == {
+        "javascript": 2
+    }
+    # Both directions, profile side included.
+    assert matcher.match(["es2025"], ["javascript"])["score"] == 100
+    assert matcher.match(["javascript"], ["ES2026"])["score"] == 100
+    # The pattern stays sane: editions before the yearly naming
+    # started, far-future years, and lookalikes are not javascript.
+    assert matcher.extract_required_skills("ES2014") == []
+    assert matcher.extract_required_skills("ES2100") == []
+    assert matcher.extract_required_skills("es9999 es20255 es25") == []
+    assert matcher.match(["es2100"], ["javascript"])["score"] == 0
