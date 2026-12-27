@@ -138,6 +138,16 @@ SKILL_ALIASES = {
     "web-sockets": "websockets",
     "web socket": "websockets",
     "web-socket": "websockets",
+    # Split spellings of three more fused names: "Mongo DB",
+    # "Elastic Search" and "Power Shell" extracted nothing. Same
+    # shape as above — space forms cover hyphenated postings, the
+    # hyphenated aliases cover a profile listing them.
+    "mongo db": "mongodb",
+    "mongo-db": "mongodb",
+    "elastic search": "elasticsearch",
+    "elastic-search": "elasticsearch",
+    "power shell": "powershell",
+    "power-shell": "powershell",
     # Dotted framework spellings: the tokenizer keeps "react.js" as one
     # token, so it never matched the bare "react" token before.
     "react.js": "react",

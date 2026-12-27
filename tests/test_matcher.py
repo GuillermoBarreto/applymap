@@ -1050,3 +1050,38 @@ def test_es_year_spellings_resolve_by_pattern():
     assert matcher.extract_required_skills("ES2100") == []
     assert matcher.extract_required_skills("es9999 es20255 es25") == []
     assert matcher.match(["es2100"], ["javascript"])["score"] == 0
+
+
+def test_mongo_db_elastic_search_power_shell_split_spellings_extract():
+    # "Mongo DB", "Elastic Search" and "Power Shell" extracted
+    # nothing, hyphenated forms included, so postings written that
+    # way scored as asking for none of the three and a profile
+    # listing the split spelling scored 0, even though the fused
+    # forms ("mongodb", "elasticsearch", "powershell") resolve.
+    found = matcher.extract_required_skills(
+        "Mongo DB, Elastic Search and Power Shell experience."
+    )
+    assert found == ["elasticsearch", "mongodb", "powershell"]
+    assert matcher.extract_required_skills(
+        "mongo-db, elastic-search, power-shell"
+    ) == ["elasticsearch", "mongodb", "powershell"]
+    # Each spelling counts once, hyphenated forms included.
+    assert matcher.skill_mentions(
+        "mongodb, Mongo DB and mongo-db", ["mongodb"]
+    ) == {"mongodb": 3}
+    assert matcher.skill_mentions(
+        "elasticsearch, Elastic Search and elastic-search",
+        ["elasticsearch"],
+    ) == {"elasticsearch": 3}
+    assert matcher.skill_mentions(
+        "powershell, Power Shell and power-shell", ["powershell"]
+    ) == {"powershell": 3}
+    # Both directions, hyphenated profile spellings included.
+    assert matcher.match(["mongo db"], ["mongodb"])["score"] == 100
+    assert matcher.match(["mongo-db"], ["mongodb"])["score"] == 100
+    assert matcher.match(["mongodb"], ["Mongo DB"])["score"] == 100
+    assert matcher.match(["elastic search"], ["elasticsearch"])["score"] == 100
+    assert matcher.match(["elastic-search"], ["elasticsearch"])["score"] == 100
+    assert matcher.match(["power shell"], ["powershell"])["score"] == 100
+    assert matcher.match(["power-shell"], ["powershell"])["score"] == 100
+    assert matcher.match(["powershell"], ["Power Shell"])["score"] == 100
