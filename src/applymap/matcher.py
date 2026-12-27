@@ -152,6 +152,9 @@ SKILL_ALIASES = {
     "big-query": "bigquery",
     "elastic search": "elasticsearch",
     "elastic-search": "elasticsearch",
+    # Same split shape: "Open Search" extracted nothing.
+    "open search": "opensearch",
+    "open-search": "opensearch",
     "power shell": "powershell",
     "power-shell": "powershell",
     # Split spellings of the two script languages: "Type Script"

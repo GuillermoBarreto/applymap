@@ -1396,3 +1396,21 @@ def test_cloud_watch_split_spelling_extracts_cloudwatch():
     assert matcher.match(["cloud watch"], ["cloudwatch"])["score"] == 100
     assert matcher.match(["cloud-watch"], ["cloudwatch"])["score"] == 100
     assert matcher.match(["cloudwatch"], ["Cloud Watch"])["score"] == 100
+
+
+def test_open_search_split_spelling_extracts_opensearch():
+    # "Open Search" extracted nothing, unlike "Elastic Search"
+    # which already resolves, so a posting written that way
+    # never asked for opensearch. The fused spelling resolved.
+    assert matcher.extract_required_skills(
+        "Open Search experience."
+    ) == ["opensearch"]
+    assert matcher.extract_required_skills("open-search") == ["opensearch"]
+    assert matcher.skill_mentions(
+        "OpenSearch, Open Search and open-search", ["opensearch"]
+    ) == {"opensearch": 3}
+    assert matcher.extract_required_skills("Open Search.") == ["opensearch"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["open search"], ["opensearch"])["score"] == 100
+    assert matcher.match(["open-search"], ["opensearch"])["score"] == 100
+    assert matcher.match(["opensearch"], ["Open Search"])["score"] == 100
