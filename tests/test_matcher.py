@@ -1213,3 +1213,47 @@ def test_git_lab_and_bit_bucket_split_spellings_extract():
     assert matcher.match(["bit bucket"], ["bitbucket"])["score"] == 100
     assert matcher.match(["bit-bucket"], ["bitbucket"])["score"] == 100
     assert matcher.match(["bitbucket"], ["Bit Bucket"])["score"] == 100
+
+
+def test_postgre_sql_and_my_sql_split_spellings_extract():
+    # "Postgre SQL" and "My SQL" both extracted sql only, so a
+    # posting naming either database scored a generic-SQL profile
+    # as a fit and a postgresql / mysql profile as a miss.
+    found = matcher.extract_required_skills(
+        "Postgre SQL and My SQL experience."
+    )
+    assert found == ["mysql", "postgresql"]
+    assert matcher.extract_required_skills(
+        "postgre-sql, my-sql"
+    ) == ["mysql", "postgresql"]
+    # The "sql" in either name is not a separate SQL requirement,
+    # but a standalone SQL next to them still counts.
+    assert matcher.extract_required_skills("Postgre SQL and SQL") == [
+        "postgresql", "sql",
+    ]
+    assert matcher.extract_required_skills("My SQL and SQL") == [
+        "mysql", "sql",
+    ]
+    assert matcher.skill_mentions(
+        "Postgre SQL", ["sql", "postgresql"]
+    ) == {"sql": 0, "postgresql": 1}
+    assert matcher.skill_mentions("My SQL", ["sql", "mysql"]) == {
+        "sql": 0, "mysql": 1,
+    }
+    assert matcher.skill_mentions(
+        "PostgreSQL, Postgre SQL and postgre-sql", ["postgresql"]
+    ) == {"postgresql": 3}
+    assert matcher.skill_mentions(
+        "MySQL, My SQL and my-sql", ["mysql"]
+    ) == {"mysql": 3}
+    assert matcher.extract_required_skills("Postgre SQL.") == ["postgresql"]
+    assert matcher.extract_required_skills("My SQL.") == ["mysql"]
+    # Both directions, hyphenated profile spellings included.
+    assert matcher.match(["postgre sql"], ["postgresql"])["score"] == 100
+    assert matcher.match(["postgre-sql"], ["postgresql"])["score"] == 100
+    assert matcher.match(["postgresql"], ["Postgre SQL"])["score"] == 100
+    assert matcher.match(["sql"], ["Postgre SQL"])["score"] == 0
+    assert matcher.match(["my sql"], ["mysql"])["score"] == 100
+    assert matcher.match(["my-sql"], ["mysql"])["score"] == 100
+    assert matcher.match(["mysql"], ["My SQL"])["score"] == 100
+    assert matcher.match(["sql"], ["My SQL"])["score"] == 0

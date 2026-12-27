@@ -173,6 +173,13 @@ SKILL_ALIASES = {
     "git-lab": "gitlab",
     "bit bucket": "bitbucket",
     "bit-bucket": "bitbucket",
+    # Split database names: "Postgre SQL" and "My SQL" both
+    # extracted sql, never the database itself (see
+    # _COMPONENT_ABSORBED_BY for the sql half).
+    "postgre sql": "postgresql",
+    "postgre-sql": "postgresql",
+    "my sql": "mysql",
+    "my-sql": "mysql",
     # Dotted framework spellings: the tokenizer keeps "react.js" as one
     # token, so it never matched the bare "react" token before.
     "react.js": "react",
@@ -415,6 +422,9 @@ _COMPONENT_ABSORBED_BY = {
     # CI/CD practice.
     "git": ("git hub", "git lab"),
     "ci/cd": ("circle ci",),
+    # The "sql" in "Postgre SQL" / "My SQL" names the database,
+    # not a separate generic-SQL requirement.
+    "sql": ("postgre sql", "my sql"),
 }
 
 
