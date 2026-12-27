@@ -144,6 +144,9 @@ SKILL_ALIASES = {
     # hyphenated aliases cover a profile listing them.
     "mongo db": "mongodb",
     "mongo-db": "mongodb",
+    # Same split shape: "Dynamo DB" extracted nothing.
+    "dynamo db": "dynamodb",
+    "dynamo-db": "dynamodb",
     "elastic search": "elasticsearch",
     "elastic-search": "elasticsearch",
     "power shell": "powershell",

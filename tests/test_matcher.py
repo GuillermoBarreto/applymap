@@ -1315,3 +1315,21 @@ def test_express_js_split_and_fused_spellings_extract_express():
     assert matcher.match(["expressjs"], ["express"])["score"] == 100
     assert matcher.match(["express"], ["Express JS"])["score"] == 100
     assert matcher.match(["javascript"], ["Express JS"])["score"] == 0
+
+
+def test_dynamo_db_split_spelling_extracts_dynamodb():
+    # "Dynamo DB" extracted nothing, so a posting written that
+    # way asked for no skills and a dynamodb profile scored a
+    # miss. The fused "DynamoDB" already resolved.
+    assert matcher.extract_required_skills(
+        "Dynamo DB experience."
+    ) == ["dynamodb"]
+    assert matcher.extract_required_skills("dynamo-db") == ["dynamodb"]
+    assert matcher.skill_mentions(
+        "DynamoDB, Dynamo DB and dynamo-db", ["dynamodb"]
+    ) == {"dynamodb": 3}
+    assert matcher.extract_required_skills("Dynamo DB.") == ["dynamodb"]
+    # Both directions, hyphenated profile spelling included.
+    assert matcher.match(["dynamo db"], ["dynamodb"])["score"] == 100
+    assert matcher.match(["dynamo-db"], ["dynamodb"])["score"] == 100
+    assert matcher.match(["dynamodb"], ["Dynamo DB"])["score"] == 100
